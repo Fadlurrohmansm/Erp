@@ -1,0 +1,128 @@
+from decimal import Decimal
+
+from django import forms
+from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
+from django.db.models import Count, Exists, F, Max, OuterRef, Q, Sum
+from django.shortcuts import render
+from django.utils import timezone
+
+from .models import Channel, POSCostImport, Product, Sale, SaleItem
+
+
+KINDS = dict(Product._meta.get_field('sales_kind').choices)
+
+
+class MenuSalesFilters(forms.Form):
+    start = forms.DateField(label='Dari tanggal', widget=forms.DateInput(attrs={'type': 'date'}))
+    end = forms.DateField(label='Sampai tanggal', widget=forms.DateInput(attrs={'type': 'date'}))
+    channel = forms.ChoiceField(label='Kanal', required=False)
+    kind = forms.ChoiceField(
+        label='Jenis item', required=False,
+        choices=[('', 'Semua jenis'), *KINDS.items()],
+    )
+    q = forms.CharField(label='Cari menu', required=False, max_length=100)
+    sort = forms.ChoiceField(
+        label='Urutkan', required=False,
+        choices=[('quantity', 'Unit terbanyak'), ('amount', 'Nominal tertinggi'), ('name', 'Nama A–Z')],
+    )
+
+    def __init__(self, *args, channels, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['channel'].choices = [('', 'Semua kanal'), *channels]
+
+    def clean(self):
+        values = super().clean()
+        start, end = values.get('start'), values.get('end')
+        if start and end and start > end:
+            self.add_error('end', 'Tanggal akhir harus sama dengan atau setelah tanggal mulai.')
+        return values
+
+
+def collect_menu_sales(sales, branch_id):
+    items = SaleItem.objects.filter(branch_id=branch_id, sale_id__in=sales.values('pk'))
+    # A recap can have both sources. Its explicit item rows take precedence.
+    pos_sources = POSCostImport.objects.filter(
+        branch_id=branch_id, sale_id__in=sales.values('pk'),
+    ).exclude(lines=[]).filter(~Exists(items.filter(sale_id=OuterRef('sale_id'))))
+    coverage = sales.annotate(
+        has_items=Exists(items.filter(sale_id=OuterRef('pk'))),
+        has_pos=Exists(pos_sources.filter(sale_id=OuterRef('pk'))),
+    ).aggregate(
+        total=Count('pk'),
+        missing=Count('pk', filter=Q(has_items=False, has_pos=False)),
+        partial=Count('pk', filter=Q(notes__icontains='Menu ShopeeFood parsial')),
+    )
+
+    rows = {}
+
+    def add(name, kind, quantity, amount, last_date):
+        key = (name.strip().casefold(), kind)
+        row = rows.setdefault(key, {
+            'name': name.strip(), 'kind': kind, 'kind_label': KINDS[kind],
+            'quantity': Decimal(0), 'amount': Decimal(0),
+            'priced_quantity': Decimal(0), 'last_date': last_date,
+        })
+        row['quantity'] += quantity
+        row['last_date'] = max(row['last_date'], last_date)
+        if amount is not None:
+            row['amount'] += amount
+            row['priced_quantity'] += quantity
+
+    grouped = items.order_by().values('product_name', 'product__sales_kind').annotate(
+        quantity=Sum('quantity'), amount=Sum(F('quantity') * F('unit_price')),
+        last_date=Max('sale__date'),
+    )
+    for item in grouped:
+        add(item['product_name'], item['product__sales_kind'], item['quantity'],
+            item['amount'], item['last_date'])
+    for lines, sale_date in pos_sources.values_list('lines', 'sale__date').iterator():
+        for line in lines:
+            name = line.get('product_name') or line.get('source_name') or line.get('name')
+            if name:
+                # Historical POS snapshots used the same seblak name rule for portions.
+                kind = line.get('sales_kind') or ('main' if 'seblak' in name.casefold() else 'addon')
+                add(name, kind, Decimal(str(line['quantity'])), None, sale_date)
+
+    return list(rows.values()), coverage
+
+
+@login_required
+def menu_sales(request):
+    today = timezone.localdate()
+    branch_id = request.branch.pk
+    channels = list(Channel.objects.filter(branch_id=branch_id).values_list('pk', 'name'))
+    initial = {'start': today.replace(day=1).isoformat(), 'end': today.isoformat(), 'sort': 'quantity'}
+    form = MenuSalesFilters({**initial, **request.GET.dict()}, channels=channels)
+    if not form.is_valid():
+        return render(request, 'operations/menu_sales.html', {'filters': form})
+
+    filters = form.cleaned_data
+    sales = Sale.objects.filter(
+        branch_id=branch_id, status='posted', date__range=(filters['start'], filters['end']),
+    )
+    if filters['channel']:
+        sales = sales.filter(channel_id=filters['channel'])
+    rows, coverage = collect_menu_sales(sales, branch_id)
+    rows = [row for row in rows if not filters['kind'] or row['kind'] == filters['kind']]
+    sorted_by_quantity = sorted(rows, key=lambda row: (-row['quantity'], row['name'].casefold()))
+    total_units = sum((row['quantity'] for row in rows), Decimal(0))
+    top = sorted_by_quantity[:5]
+    for row in top:
+        row['share'] = round(row['quantity'] * 100 / total_units, 1) if total_units else 0
+
+    query = filters['q'].casefold()
+    visible = [row for row in sorted_by_quantity if query in row['name'].casefold()]
+    if filters['sort'] == 'amount':
+        visible.sort(key=lambda row: (not row['priced_quantity'], -row['amount']))
+    elif filters['sort'] == 'name':
+        visible.sort(key=lambda row: row['name'].casefold())
+    page = Paginator(visible, 20).get_page(request.GET.get('page'))
+    return render(request, 'operations/menu_sales.html', {
+        'filters': form, 'page': page, 'coverage': coverage,
+        'top': top, 'menu_count': len(rows), 'total_units': total_units,
+        'portions': sum(row['quantity'] for row in rows if row['kind'] == 'main'),
+        'amount': sum(row['amount'] for row in rows),
+        'has_amount': any(row['priced_quantity'] for row in rows),
+        'missing_amount': any(row['priced_quantity'] != row['quantity'] for row in rows),
+    })

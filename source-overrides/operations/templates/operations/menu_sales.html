@@ -1,0 +1,82 @@
+{% extends 'core/base.html' %}
+{% load erp static %}
+{% block title %}Analisis menu{% endblock %}
+{% block breadcrumb %}Analisis menu{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'operations/menu-sales.css' %}">{% endblock %}
+{% block content %}
+<div class="menu-sales">
+  <header class="page-heading">
+    <div><h1>Analisis menu</h1><p class="subtext">{{ selected_branch.name }} · Menu favorit dan rincian item terjual</p></div>
+  </header>
+
+  <section class="panel" aria-label="Filter analisis menu">
+    <form method="get" class="menu-sales-filters">
+      {% for field in filters %}
+        <div><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>
+      {% endfor %}
+      <button class="btn" type="submit">Terapkan filter</button>
+    </form>
+  </section>
+
+  {% if coverage %}
+    <section class="menu-sales-stats" aria-label="Ringkasan item">
+      <div class="panel"><span>Unit tercatat</span><strong>{{ total_units|floatformat:"-3" }}</strong></div>
+      <div class="panel"><span>Porsi menu utama</span><strong>{{ portions|floatformat:"-3" }}</strong></div>
+      <div class="panel"><span>Menu berbeda</span><strong>{{ menu_count }}</strong></div>
+      <div class="panel"><span>Nominal item tercatat</span><strong>{% if has_amount %}{{ amount|rupiah }}{% else %}—{% endif %}</strong></div>
+    </section>
+
+    {% if coverage.missing or coverage.partial or missing_amount %}
+    <aside class="info-banner menu-sales-coverage">
+      {% if coverage.missing or coverage.partial %}
+        <strong>Cakupan data item</strong>
+        {% if coverage.missing %}<p>{{ coverage.missing }} dari {{ coverage.total }} catatan penjualan belum memiliki rincian item.</p>{% endif %}
+        {% if coverage.partial %}<p>{{ coverage.partial }} rekap ShopeeFood memakai ekspor parsial. Peringkat dan porsi hanya mencakup item yang tercatat.</p>{% endif %}
+      {% endif %}
+      {% if missing_amount %}<p>Sebagian data hanya berisi jumlah unit. Nominal yang tersedia adalah nilai item sebelum rekonsiliasi pembayaran kanal.</p>{% endif %}
+    </aside>
+    {% endif %}
+
+    {% if top %}
+    <section class="panel menu-sales-top">
+      <h2>Menu terfavorit</h2>
+      <p class="subtext">5 besar berdasarkan unit terjual yang tercatat.</p>
+      <ol>
+        {% for row in top %}
+        <li>
+          <div><strong>{{ row.name }}</strong><span>{{ row.quantity|floatformat:"-3" }} unit · {{ row.share|floatformat:1 }}%</span></div>
+          <meter min="0" max="{{ total_units|stringformat:'f' }}" value="{{ row.quantity|stringformat:'f' }}" aria-label="Bagian dari total unit tercatat untuk {{ row.name }}"></meter>
+        </li>
+        {% endfor %}
+      </ol>
+    </section>
+    {% endif %}
+
+    <section class="panel menu-sales-list" aria-labelledby="menu-sales-list-title">
+      <h2 id="menu-sales-list-title">Daftar item terjual</h2>
+      {% if page.object_list %}
+      <ul class="menu-sales-rows">
+        {% for row in page %}
+        <li>
+          <div class="menu-sales-item"><strong>{{ row.name }}</strong><small>{{ row.kind_label }}</small></div>
+          <div><small>Unit</small><strong>{{ row.quantity|floatformat:"-3" }}</strong></div>
+          <div><small>Nominal item</small><strong>{% if row.priced_quantity %}{{ row.amount|rupiah }}{% else %}—{% endif %}</strong>
+          {% if row.priced_quantity and row.priced_quantity != row.quantity %}<small>Sebagian unit</small>{% endif %}</div>
+          <div><small>Terakhir terjual</small><strong>{{ row.last_date|date:"d M Y" }}</strong></div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="subtext">Belum ada rincian item yang cocok dengan filter. Coba ganti periode, kanal, atau kata pencarian.</p>
+      {% endif %}
+      {% if page.paginator.num_pages > 1 %}
+      <nav class="pagination" aria-label="Halaman daftar item">
+        {% if page.has_previous %}<a class="btn small secondary" href="{% querystring page=page.previous_page_number %}">← Sebelumnya</a>{% endif %}
+        <span>{{ page.number }} / {{ page.paginator.num_pages }}</span>
+        {% if page.has_next %}<a class="btn small secondary" href="{% querystring page=page.next_page_number %}">Berikutnya →</a>{% endif %}
+      </nav>
+      {% endif %}
+    </section>
+  {% endif %}
+</div>
+{% endblock %}

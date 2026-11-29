@@ -1,0 +1,20 @@
+{% extends 'core/base.html' %}{% load erp %}{% block title %}Penjualan{% endblock %}{% block breadcrumb %}Penjualan{% endblock %}{% block content %}<div class="workflow sales-workflow sales-list-workflow">
+<header class="workflow-header">
+  <h1>Penjualan</h1><p>Rekap transaksi online dan Offline POS.</p>
+  <a class="btn secondary" href="{% url 'menu_sales' %}">Analisis menu terjual</a>
+  <div class="workflow-actions sales-quick-actions">
+    <a class="btn" href="{% url 'sale_create' %}">+ Rekap manual</a>
+    <a class="btn secondary" href="{% url 'sale_import' %}">Impor CSV / PDF</a>
+    <a class="btn secondary" href="{% url 'pos_import' %}">HPP dari XLSX POS</a>
+  </div>
+</header>
+<section class="workflow-card">
+  <form method="get" class="sales-filters">
+    <label>Pencarian<input type="search" name="q" value="{{ q }}" placeholder="Kanal atau catatan"></label>
+    <label>Bulan penjualan<input type="month" name="month" value="{{ month_value }}"></label>
+    <button class="btn secondary" type="submit">Terapkan</button>
+  </form>
+</section>
+<section class="workflow-card sales-ledger">
+<h2>Daftar transaksi</h2>
+<div class="table-wrap"><table><thead><tr><th>TRANSAKSI</th><th>KANAL</th><th class="number">BRUTO</th><th class="number">POTONGAN</th><th class="number">BERSIH</th><th>STATUS</th><th>AKSI</th></tr></thead><tbody>{% for s in sales %}<tr><td><strong>{{ s.number }}</strong><small class="table-note">{{ s.date|date:'d M Y' }} · {% if s.has_manual_payments %}Tunai {{ s.manual_cash|rupiah }} · QRIS {{ s.manual_qris|rupiah }}{% elif s.pos_cost_import.payments %}Rincian pembayaran POS tersedia{% else %}{{ s.get_payment_method_display }}{% endif %}</small></td><td>{{ s.channel_name }}{% if s.manual_portions != None %}<small class="table-note">{{ s.manual_portions }} porsi tercatat</small>{% elif s.pos_cost_import %}<small class="table-note">{{ s.pos_cost_import.quantities.portions }} unit produk utama · {{ s.pos_cost_import.quantities.toppings }} tambahan</small>{% endif %}</td><td class="number">{{ s.subtotal|rupiah }}</td><td class="number">{{ s.platform_fees|rupiah }}</td><td class="number sale-net-cell"><strong>{{ s.net_revenue|rupiah }}</strong></td><td><span class="pill {% if s.status == 'void' %}bad{% endif %}">{{ s.get_status_display }}</span></td><td><a class="btn small secondary" href="{% url 'sale_detail' s.pk %}">Detail</a></td></tr>{% empty %}<tr><td colspan="7" class="empty"><strong>Belum ada rekap pada periode ini.</strong>Input Rekap Manual pertama atau pilih bulan lain.</td></tr>{% endfor %}</tbody></table></div>{% include 'operations/pagination.html' with page=sales %}</section></div>{% endblock %}

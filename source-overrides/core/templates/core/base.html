@@ -23,6 +23,7 @@
 <p class="nav-caption">OPERASIONAL</p><nav aria-label="Navigasi utama">
 <a href="{% url 'dashboard' %}" data-nav="dashboard"><svg class="icon"><use href="#i-grid"/></svg>Ringkasan</a>
 <a href="{% url 'sale_list' %}" data-nav="sale"><svg class="icon"><use href="#i-bag"/></svg>Penjualan</a>
+<a href="{% url 'menu_sales' %}" data-nav="menu_sales"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg>Analisis menu</a>
 <a href="{% url 'product_list' %}" data-nav="product"><svg class="icon"><use href="#i-menu"/></svg>Menu & resep</a>
 <details class="hpp-sidebar" {% if request.resolver_match.url_name|slice:':4' == 'hpp_' %}open{% endif %}>
 <summary>Manajemen HPP</summary>
@@ -60,7 +61,7 @@
 {% if section != "dashboard" %}
 <nav class="mobile-dock" aria-label="Navigasi cepat">
   <a href="{% url 'dashboard' %}"><svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg><span>Ringkasan</span></a>
-  <a href="{% url 'sale_list' %}" data-nav="sale pos_import"><svg class="icon" aria-hidden="true"><use href="#i-bag"/></svg><span>Penjualan</span></a>
+  <a href="{% url 'sale_list' %}" data-nav="sale pos_import menu_sales"><svg class="icon" aria-hidden="true"><use href="#i-bag"/></svg><span>Penjualan</span></a>
   <a href="{% url 'attendance_list' %}" data-nav="attendance"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg><span>Absensi</span></a>
   <a href="{% url 'payroll_list' %}" data-nav="payroll"><svg class="icon" aria-hidden="true"><use href="#i-wallet"/></svg><span>Payroll</span></a>
   <button id="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg><span>Menu</span></button>
