@@ -70,11 +70,11 @@ def collect_menu_sales(sales, branch_id):
             row['priced_quantity'] += quantity
 
     grouped = items.order_by().values('product_name', 'product__sales_kind').annotate(
-        quantity=Sum('quantity'), amount=Sum(F('quantity') * F('unit_price')),
+        units_sold=Sum('quantity'), amount=Sum(F('quantity') * F('unit_price')),
         last_date=Max('sale__date'),
     )
     for item in grouped:
-        add(item['product_name'], item['product__sales_kind'], item['quantity'],
+        add(item['product_name'], item['product__sales_kind'], item['units_sold'],
             item['amount'], item['last_date'])
     for lines, sale_date in pos_sources.values_list('lines', 'sale__date').iterator():
         for line in lines:
