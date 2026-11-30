@@ -28,8 +28,8 @@
 
     {% if monthly_periods %}
     <aside class="info-banner menu-sales-coverage">
-      {% for channel, start, end in monthly_periods %}
-      <p>{{ channel }} · Rekap item {{ start|date:"d M Y" }}–{{ end|date:"d M Y" }}. Rincian ini tersedia untuk periode penuh.</p>
+      {% for channel, start, end, is_partial in monthly_periods %}
+      <p>{{ channel }} · Rekap item {{ start|date:"d M Y" }}–{{ end|date:"d M Y" }}. {% if is_partial %}Ekspor ini hanya mencakup sebagian item. Rincian harian untuk item lain tetap ditampilkan jika tersedia.{% else %}Rincian ini tersedia untuk periode penuh.{% endif %}</p>
       {% endfor %}
     </aside>
     {% endif %}

@@ -5,6 +5,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import connection
 from django.db.models import Count, Exists, F, Max, OuterRef, Q, Sum
+from django.db.models.functions import Lower, Trim
 from django.shortcuts import render
 from django.utils import timezone
 
@@ -47,7 +48,7 @@ def monthly_menu_sales(branch_id, channel_id, start, end):
         cursor.execute(
             """
             SELECT c.id, c.name, m.period_start, m.period_end,
-                   m.product_name, m.sales_kind, m.quantity, m.amount
+                   m.product_name, m.sales_kind, m.quantity, m.amount, m.is_partial
               FROM operations_monthlymenusale m
               JOIN operations_channel c ON c.id = m.channel_id
              WHERE c.branch_id = %s AND m.period_start >= %s AND m.period_end <= %s
@@ -58,9 +59,14 @@ def monthly_menu_sales(branch_id, channel_id, start, end):
 
 
 def collect_menu_sales(sales, branch_id, monthly=()):
-    periods = {(row[0], row[1], row[2], row[3]) for row in monthly}
-    for channel_id, _, start, end in periods:
+    complete_periods = {(row[0], row[2], row[3]) for row in monthly if not row[8]}
+    for channel_id, start, end in complete_periods:
         sales = sales.exclude(channel_id=channel_id, date__range=(start, end))
+
+    partial_names = {}
+    for channel_id, _, start, end, name, _, _, _, is_partial in monthly:
+        if is_partial:
+            partial_names.setdefault((channel_id, start, end), set()).add(name.strip().lower())
     items = SaleItem.objects.filter(branch_id=branch_id, sale_id__in=sales.values('pk'))
     # A recap can have both sources. Its explicit item rows take precedence.
     pos_sources = POSCostImport.objects.filter(
@@ -94,6 +100,12 @@ def collect_menu_sales(sales, branch_id, monthly=()):
             row['amount'] += amount
             row['priced_quantity'] += quantity
 
+    if partial_names:
+        items = items.alias(normalized_name=Lower(Trim('product_name')))
+        for (channel_id, start, end), names in partial_names.items():
+            items = items.exclude(
+                sale__channel_id=channel_id, sale__date__range=(start, end), normalized_name__in=names,
+            )
     grouped = items.order_by().values('product_name', 'product__sales_kind', 'sale__channel_name').annotate(
         units_sold=Sum('quantity'), amount=Sum(F('quantity') * F('unit_price')),
         last_date=Max('sale__date'),
@@ -101,17 +113,20 @@ def collect_menu_sales(sales, branch_id, monthly=()):
     for item in grouped:
         add(item['product_name'], item['product__sales_kind'], item['units_sold'],
             item['amount'], item['last_date'], item['sale__channel_name'])
-    for lines, sale_date, channel in pos_sources.values_list(
-        'lines', 'sale__date', 'sale__channel_name',
+    for lines, sale_date, channel, channel_id in pos_sources.values_list(
+        'lines', 'sale__date', 'sale__channel_name', 'sale__channel_id',
     ).iterator():
         for line in lines:
             name = line.get('product_name') or line.get('source_name') or line.get('name')
-            if name:
+            if name and not any(
+                channel_id == summary_channel and start <= sale_date <= end and name.strip().lower() in names
+                for (summary_channel, start, end), names in partial_names.items()
+            ):
                 # Historical POS snapshots used the same seblak name rule for portions.
                 kind = line.get('sales_kind') or ('main' if 'seblak' in name.casefold() else 'addon')
                 add(name, kind, Decimal(str(line['quantity'])), None, sale_date, channel)
 
-    for _, channel, _, _, name, kind, quantity, amount in monthly:
+    for _, channel, _, _, name, kind, quantity, amount, _ in monthly:
         add(name, kind, quantity, Decimal(str(amount)), None, channel, monthly=True)
 
     for row in rows.values():
@@ -138,7 +153,7 @@ def menu_sales(request):
         sales = sales.filter(channel_id=filters['channel'])
     monthly = monthly_menu_sales(branch_id, filters['channel'], filters['start'], filters['end'])
     rows, coverage = collect_menu_sales(sales, branch_id, monthly)
-    monthly_periods = sorted({(row[1], row[2], row[3]) for row in monthly})
+    monthly_periods = sorted({(row[1], row[2], row[3], row[8]) for row in monthly})
     rows = [row for row in rows if not filters['kind'] or row['kind'] == filters['kind']]
     sorted_by_quantity = sorted(rows, key=lambda row: (-row['quantity'], row['name'].casefold()))
     total_units = sum((row['quantity'] for row in rows), Decimal(0))
