@@ -343,3 +343,20 @@ td.empty,.empty{color:var(--u-text-2)}
   .table-wrap td.empty{white-space:normal}
   .table-wrap table:has(td.empty){min-width:0!important;width:100%}
 }
+
+/* Compact filter controls: date, month, search and apply buttons */
+:is(.filters,.sales-filters,.att-filter-form,.pr-payment-filter,.pr-filter,.report-filter-form,.dashboard-filter:not(.dash-week),.menu-sales-filters,.hpp-filter-form) :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select){min-height:36px!important;height:36px!important;padding:6px 10px!important;font-size:13px!important;border-radius:8px!important}
+:is(.filters,.sales-filters,.att-filter-form,.pr-payment-filter,.pr-filter,.report-filter-form,.dashboard-filter:not(.dash-week),.menu-sales-filters,.report-export-actions,.pr-filter-actions) :is(.btn,button,.text-link,.att-button){min-height:36px!important;height:36px!important;padding:6px 14px!important;font-size:13px!important;border-radius:8px!important;min-width:0!important}
+:is(.filters,.sales-filters,.att-filter-form,.pr-payment-filter,.pr-filter,.report-filter-form,.menu-sales-filters) label{font-size:12px!important;gap:4px!important}
+.dash-week-nav button,.calendar-layout .panel-head .actions .btn,.att-month-nav a{min-height:36px!important;height:36px!important;width:36px!important;min-width:36px!important;padding:0!important}
+.ms-chip{min-height:32px!important;padding:0 12px!important;font-size:13px!important}
+.filters-panel{padding:12px 16px}
+.sales-filters{gap:8px}
+.report-controls{gap:12px}
+.attendance-filters .filters,.att-filter-form{gap:8px}
+@media (max-width:720px){
+  :is(.filters,.sales-filters,.att-filter-form,.pr-payment-filter,.pr-filter,.report-filter-form,.dashboard-filter:not(.dash-week),.menu-sales-filters) :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select),
+  :is(.filters,.sales-filters,.att-filter-form,.pr-payment-filter,.pr-filter,.report-filter-form,.dashboard-filter:not(.dash-week),.menu-sales-filters,.report-export-actions,.pr-filter-actions) :is(.btn,button,.text-link,.att-button){min-height:40px!important;height:40px!important}
+}
+:is(.page-heading,.workflow-header,.pr-heading,.att-heading) :is(.btn,.att-button){min-height:38px!important;padding:7px 14px!important;font-size:13px!important}
+.report-export-actions{gap:8px}
