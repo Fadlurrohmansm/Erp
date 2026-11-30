@@ -2,34 +2,74 @@
 {% load erp static %}
 {% block title %}Analisis menu{% endblock %}
 {% block breadcrumb %}Analisis menu{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'operations/menu-sales.css' %}">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'operations/menu-sales.css' %}?v=2"><script src="{% static 'operations/menu-sales.js' %}?v=2" defer></script>{% endblock %}
 {% block content %}
 <div class="menu-sales">
   <header class="page-heading">
-    <div><h1>Analisis menu</h1><p class="subtext">{{ selected_branch.name }} · Menu favorit dan rincian item terjual</p></div>
+    <div><h1>Analisis menu</h1><p class="subtext">{{ selected_branch.name }} · Apa yang laris, apa yang menguntungkan, dan apa yang perlu dibenahi</p></div>
   </header>
 
-  <section class="panel" aria-label="Filter analisis menu">
-    <form method="get" class="menu-sales-filters">
-      {% for field in filters %}
-        <div><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>
+  <section class="panel ms-filter-panel" aria-label="Filter analisis menu">
+    <nav class="ms-presets" aria-label="Periode cepat">
+      {% for key, label in presets %}
+        <a class="ms-chip{% if key == active_preset %} is-active{% endif %}" href="?{% if request.GET.channel %}channel={{ request.GET.channel|urlencode }}&amp;{% endif %}{% if request.GET.kind %}kind={{ request.GET.kind|urlencode }}&amp;{% endif %}preset={{ key }}"{% if key == active_preset %} aria-current="true"{% endif %}>{{ label }}</a>
       {% endfor %}
-      <button class="btn" type="submit">Terapkan filter</button>
-    </form>
+    </nav>
+    <details class="ms-filter-details"{% if filters.errors or request.GET.q or request.GET.channel or request.GET.kind %} open{% endif %}>
+      <summary>Filter lanjutan{% if filters.is_valid %} <span>{{ filters.cleaned_data.start|date:"d M" }} – {{ filters.cleaned_data.end|date:"d M Y" }}</span>{% endif %}</summary>
+      <form method="get" class="menu-sales-filters">
+        {% for field in filters %}
+          <div><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>
+        {% endfor %}
+        <button class="btn" type="submit">Terapkan filter</button>
+      </form>
+    </details>
   </section>
 
   {% if coverage %}
-    <section class="menu-sales-stats" aria-label="Ringkasan item">
-      <div class="panel"><span>Unit tercatat</span><strong>{{ total_units|floatformat:"-3" }}</strong></div>
-      <div class="panel"><span>Porsi menu utama</span><strong>{{ portions|floatformat:"-3" }}</strong></div>
-      <div class="panel"><span>Menu berbeda</span><strong>{{ menu_count }}</strong></div>
-      <div class="panel"><span>Nominal item tercatat</span><strong>{% if has_amount %}{{ amount|rupiah }}{% else %}—{% endif %}</strong></div>
+    <nav class="ms-jump" aria-label="Bagian halaman">
+      <a href="#ms-ringkasan">Ringkasan</a>
+      <a href="#ms-tren">Tren</a>
+      <a href="#ms-terlaris">Terlaris</a>
+      <a href="#ms-kanal">Kanal</a>
+      {% if engineering %}<a href="#ms-engineering">Untung vs laris</a>{% endif %}
+      <a href="#ms-perubahan">Naik/turun</a>
+      <a href="#menu-sales-list-title">Daftar item</a>
+    </nav>
+
+    <section id="ms-ringkasan" class="menu-sales-stats" aria-label="Ringkasan item">
+      {% for stat in stats %}
+      <div class="panel">
+        <span>{{ stat.label }}</span>
+        <strong>{% if stat.money %}{% if has_amount %}{{ stat.value|rupiah }}{% else %}—{% endif %}{% else %}{{ stat.value|floatformat:"-3" }}{% endif %}</strong>
+        {% if stat.delta is not None %}
+          <small class="ms-delta {% if stat.delta > 0 %}is-up{% elif stat.delta < 0 %}is-down{% endif %}">{% if stat.delta > 0 %}▲ +{% elif stat.delta < 0 %}▼ {% endif %}{{ stat.delta|floatformat:1 }}% <em>vs periode lalu</em></small>
+        {% else %}
+          <small class="ms-delta"><em>Belum ada data periode lalu</em></small>
+        {% endif %}
+      </div>
+      {% endfor %}
     </section>
+    <p class="ms-footnote">Pembanding: {{ prev_start|date:"d M Y" }} – {{ prev_end|date:"d M Y" }} (jumlah hari sama).</p>
+
+    {% if insights %}
+    <section class="panel ms-insights" aria-labelledby="ms-insights-title">
+      <h2 id="ms-insights-title">Insight untuk pengembangan menu</h2>
+      <ul>
+        {% for item in insights %}
+        <li class="ms-insight ms-insight--{{ item.tone }}">
+          <span class="ms-insight-icon" aria-hidden="true">{% if item.tone == 'good' %}▲{% elif item.tone == 'warn' %}!{% else %}i{% endif %}</span>
+          <div><strong>{{ item.title }}</strong><p>{{ item.text }}</p></div>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
 
     {% if monthly_periods %}
     <aside class="info-banner menu-sales-coverage">
       {% for channel, start, end, is_partial in monthly_periods %}
-      <p>{{ channel }} · Rekap item {{ start|date:"d M Y" }}–{{ end|date:"d M Y" }}. {% if is_partial %}Ekspor ini hanya mencakup sebagian item. Rincian harian untuk item lain tetap ditampilkan jika tersedia.{% else %}Rincian ini tersedia untuk periode penuh.{% endif %}</p>
+      <p>{{ channel }} · Rekap item {{ start|date:"d M Y" }}–{{ end|date:"d M Y" }}. {% if is_partial %}Ekspor ini hanya mencakup sebagian item. Rincian harian untuk item lain tetap ditampilkan jika tersedia.{% else %}Rincian ini tersedia untuk periode penuh.{% endif %} Rekap bulanan tidak punya tanggal harian, jadi tidak masuk grafik tren dan hari tersibuk.</p>
       {% endfor %}
     </aside>
     {% endif %}
@@ -45,35 +85,203 @@
     </aside>
     {% endif %}
 
-    {% if top %}
-    <section class="panel menu-sales-top">
-      <h2>Menu terfavorit</h2>
-      <p class="subtext">5 besar berdasarkan unit terjual yang tercatat.</p>
-      <ol>
-        {% for row in top %}
-        <li>
-          <div><strong>{{ row.name }}</strong><span>{{ row.quantity|floatformat:"-3" }} unit · {{ row.share|floatformat:1 }}%</span></div>
-          <meter min="0" max="{{ total_units|stringformat:'f' }}" value="{{ row.quantity|stringformat:'f' }}" aria-label="Bagian dari total unit tercatat untuk {{ row.name }}"></meter>
-        </li>
-        {% endfor %}
-      </ol>
+    <div class="ms-grid">
+      <section id="ms-tren" class="panel ms-card ms-span-2" aria-labelledby="ms-trend-title">
+        <div class="ms-card-head">
+          <div><h2 id="ms-trend-title">Tren unit terjual {% if trend.weekly %}per minggu{% else %}per hari{% endif %}</h2>
+          <p class="subtext">{% if trend.has_data %}Rata-rata {{ trend.average|floatformat:"-1" }} unit{% if trend.weekly %}/minggu{% else %}/hari aktif{% endif %}{% if trend.best %} · Puncak {{ trend.best.units|floatformat:"-3" }} unit pada {{ trend.best.start|date:"d M" }}{% endif %}{% else %}Belum ada rincian item bertanggal pada periode ini.{% endif %}</p></div>
+        </div>
+        {% if trend.has_data %}
+        <div class="ms-columns" role="img" aria-label="Grafik kolom unit terjual {% if trend.weekly %}per minggu{% else %}per hari{% endif %}. Puncak {{ trend.best.units|floatformat:'-3' }} unit.">
+          <div class="ms-columns-plot">
+            <div class="ms-avg-line" style="top: {{ trend.average_y|stringformat:'f' }}%"><span>rata-rata</span></div>
+            {% for b in trend.buckets %}
+            <div class="ms-col{% if b == trend.best %} is-peak{% endif %}" data-tip="{{ b.start|date:'D, d M' }}{% if trend.weekly %}–{{ b.end|date:'d M' }}{% endif %} · {{ b.units|floatformat:'-3' }} unit" title="{{ b.start|date:'d M' }}{% if trend.weekly %}–{{ b.end|date:'d M' }}{% endif %} · {{ b.units|floatformat:'-3' }} unit" tabindex="0">
+              <i style="height: {{ b.height|stringformat:'f' }}%"></i>
+            </div>
+            {% endfor %}
+          </div>
+          <div class="ms-columns-axis" aria-hidden="true">
+            {% for b in trend.buckets %}<span>{% if b.show_label %}{{ b.start|date:"d/m" }}{% endif %}</span>{% endfor %}
+          </div>
+        </div>
+        {% endif %}
+      </section>
+
+      <section class="panel ms-card" aria-labelledby="ms-weekday-title">
+        <h2 id="ms-weekday-title">Hari tersibuk</h2>
+        {% if weekday %}
+        <p class="subtext">Rata-rata unit per hari. Paling ramai: <strong>{{ weekday.best_full }}</strong>.</p>
+        <div class="ms-weekdays" role="img" aria-label="Rata-rata unit per hari dalam seminggu. Tertinggi hari {{ weekday.best_full }}.">
+          {% for d in weekday.days %}
+          <div class="ms-weekday{% if d.is_best %} is-best{% endif %}" data-tip="{{ d.label }} · rata-rata {{ d.average|floatformat:'-1' }} unit" title="{{ d.label }} · rata-rata {{ d.average|floatformat:'-1' }} unit" tabindex="0">
+            <small>{{ d.average|floatformat:"0" }}</small>
+            <div><i style="height: {{ d.height|stringformat:'f' }}%"></i></div>
+            <span>{{ d.label }}</span>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}<p class="subtext">Belum ada data bertanggal.</p>{% endif %}
+      </section>
+
+      <section id="ms-terlaris" class="panel ms-card ms-span-2" aria-labelledby="ms-top-title">
+        <h2 id="ms-top-title">10 menu terlaris</h2>
+        <p class="subtext">Unit terjual, diwarnai per kanal.</p>
+        {% if top_bars %}
+        <ul class="ms-legend" aria-label="Keterangan kanal">
+          {% for c in channel_mix %}<li><i style="background: {{ c.color }}"></i>{{ c.name }}</li>{% endfor %}
+        </ul>
+        <ol class="ms-hbars">
+          {% for bar in top_bars %}
+          <li>
+            <div class="ms-hbar-label"><span class="ms-rank">{{ forloop.counter }}</span><strong>{{ bar.row.name }}</strong><span class="ms-hbar-value">{{ bar.row.quantity|floatformat:"-3" }} <small>· {{ bar.row.share|floatformat:1 }}%</small></span></div>
+            <div class="ms-hbar-track">
+              {% for seg in bar.segments %}<i style="width: {{ seg.width|stringformat:'f' }}%; background: {{ seg.color }}" data-tip="{{ bar.row.name }} · {{ seg.name }}: {{ seg.quantity|floatformat:'-3' }} unit" title="{{ seg.name }}: {{ seg.quantity|floatformat:'-3' }} unit" tabindex="0"></i>{% endfor %}
+            </div>
+          </li>
+          {% endfor %}
+        </ol>
+        {% else %}<p class="subtext">Belum ada rincian item.</p>{% endif %}
+      </section>
+
+      <section id="ms-kanal" class="panel ms-card" aria-labelledby="ms-channel-title">
+        <h2 id="ms-channel-title">Porsi per kanal</h2>
+        {% if channel_mix %}
+        <p class="subtext">Bagian unit terjual menurut kanal.</p>
+        <div class="ms-stack" role="img" aria-label="Komposisi unit per kanal{% for c in channel_mix %}, {{ c.name }} {{ c.share }}%{% endfor %}">
+          {% for c in channel_mix %}<i style="flex-basis: {{ c.share|stringformat:'f' }}%; background: {{ c.color }}" data-tip="{{ c.name }} · {{ c.share|floatformat:1 }}%" title="{{ c.name }} · {{ c.share|floatformat:1 }}%" tabindex="0"></i>{% endfor %}
+        </div>
+        <table class="ms-table">
+          <thead><tr><th>Kanal</th><th class="number">Unit</th><th class="number">Porsi</th></tr></thead>
+          <tbody>
+          {% for c in channel_mix %}<tr><td><i class="ms-swatch" style="background: {{ c.color }}"></i>{{ c.name }}</td><td class="number">{{ c.quantity|floatformat:"-3" }}</td><td class="number">{{ c.share|floatformat:1 }}%</td></tr>{% endfor %}
+          </tbody>
+        </table>
+        {% if pareto %}<p class="ms-footnote"><strong>{{ pareto.count }}</strong> dari {{ pareto.menu_count }} menu menyumbang 80% unit terjual.</p>{% endif %}
+        {% else %}<p class="subtext">Belum ada data kanal.</p>{% endif %}
+      </section>
+    </div>
+
+    <section id="ms-engineering" class="panel ms-card" aria-labelledby="ms-eng-title">
+      <h2 id="ms-eng-title">Menu engineering: laris vs untung</h2>
+      {% if engineering %}
+      <p class="subtext">Tiap titik adalah menu. Ke kanan = makin laris, ke atas = makin besar margin kotor per unit (harga jual rata-rata dikurangi HPP, sebelum komisi kanal). Garis putus-putus adalah batas rata-rata. Dibandingkan sesama <strong>{{ engineering_scope|lower }}</strong> ({{ engineering.count }} menu dengan data HPP); ganti <em>Jenis item</em> di filter untuk melihat jenis lain.</p>
+      <div class="ms-eng-layout">
+        <figure class="ms-scatter">
+          <svg viewBox="0 0 340 230" role="img" aria-labelledby="ms-scatter-desc">
+            <desc id="ms-scatter-desc">Diagram sebar popularitas terhadap margin per unit untuk {{ engineering.count }} menu. Rincian per kelompok tersedia di samping.</desc>
+            {% for t in engineering.ticks %}
+              <line class="ms-grid-line" x1="44" x2="330" y1="{{ t.cy }}" y2="{{ t.cy }}"></line>
+              <text class="ms-axis-text" x="40" y="{{ t.cy }}" dy="3" text-anchor="end">{{ t.label }}</text>
+            {% endfor %}
+            {% if engineering.zero_cy %}<line class="ms-zero-line" x1="44" x2="330" y1="{{ engineering.zero_cy }}" y2="{{ engineering.zero_cy }}"></line>{% endif %}
+            <line class="ms-threshold" x1="{{ engineering.pop_cx }}" x2="{{ engineering.pop_cx }}" y1="12" y2="196"></line>
+            <line class="ms-threshold" x1="44" x2="330" y1="{{ engineering.margin_cy }}" y2="{{ engineering.margin_cy }}"></line>
+            <text class="ms-q-label" x="326" y="24" text-anchor="end">Bintang</text>
+            <text class="ms-q-label" x="48" y="24">Teka-teki</text>
+            <text class="ms-q-label" x="326" y="190" text-anchor="end">Kuda kerja</text>
+            <text class="ms-q-label" x="48" y="190">Perlu evaluasi</text>
+            {% for p in engineering.points %}
+              <g class="ms-dot" tabindex="0" data-tip="{{ p.row.name }} · {{ p.row.quantity|floatformat:'-3' }} unit · margin {{ p.row.unit_margin|rupiah }}/unit ({{ p.row.margin_pct|floatformat:0 }}%) · {{ p.row.quadrant_label }}">
+                <title>{{ p.row.name }}: {{ p.row.quantity|floatformat:'-3' }} unit, margin {{ p.row.unit_margin|rupiah }} per unit</title>
+                <circle cx="{{ p.cx }}" cy="{{ p.cy }}" r="10" class="ms-dot-hit"></circle>
+                <circle cx="{{ p.cx }}" cy="{{ p.cy }}" r="4.5" fill="{{ p.color }}"></circle>
+                {% if p.label %}<text class="ms-dot-label" x="{{ p.lx }}" y="{{ p.cy }}" dy="3" text-anchor="{{ p.anchor }}">{{ p.row.name|truncatechars:18 }}</text>{% endif %}
+              </g>
+            {% endfor %}
+            <text class="ms-axis-title" x="187" y="222" text-anchor="middle">Unit terjual (makin kanan makin laris) →</text>
+            <text class="ms-axis-title" x="10" y="104" text-anchor="middle" transform="rotate(-90 10 104)">Margin/unit (Rp) →</text>
+          </svg>
+        </figure>
+        <div class="ms-quadrants">
+          {% for g in engineering.groups %}
+          <details class="ms-quadrant"{% if g.rows %} open{% endif %}>
+            <summary><i class="ms-swatch ms-swatch--round" style="background: {{ g.color }}"></i><strong>{{ g.label }}</strong> <span>{{ g.rows|length }} menu</span></summary>
+            <p>{{ g.hint }}</p>
+            {% if g.rows %}
+            <ul>
+              {% for r in g.rows|slice:":8" %}<li><span>{{ r.name }}</span><small>{{ r.quantity|floatformat:"-3" }} unit · {{ r.unit_margin|rupiah }}/unit</small></li>{% endfor %}
+              {% if g.rows|length > 8 %}<li><small>+{{ g.rows|length|add:"-8" }} menu lainnya</small></li>{% endif %}
+            </ul>
+            {% endif %}
+          </details>
+          {% endfor %}
+        </div>
+      </div>
+      {% else %}
+      <p class="subtext">Butuh minimal 3 menu terjual yang punya HPP (resep atau HPP manual) agar matriks bisa dihitung. Lengkapi HPP di menu <a href="{% url 'hpp_dashboard' %}">HPP</a>.</p>
+      {% endif %}
     </section>
-    {% endif %}
+
+    <section id="ms-perubahan" class="panel ms-card" aria-labelledby="ms-movers-title">
+      <h2 id="ms-movers-title">Naik & turun vs periode lalu</h2>
+      {% if movers.has_previous %}
+      <p class="subtext">Perubahan unit terjual dibanding {{ prev_start|date:"d M" }} – {{ prev_end|date:"d M Y" }}. Hanya menu dengan minimal 5 unit.</p>
+      <div class="ms-movers">
+        <div>
+          <h3>▲ Naik</h3>
+          {% for r in movers.rising %}
+          <div class="ms-mover is-up">
+            <div class="ms-mover-label"><strong>{{ r.name }}</strong><span>+{{ r.change|floatformat:"-3" }}{% if r.change_pct is not None %} <small>(+{{ r.change_pct|floatformat:0 }}%)</small>{% else %} <small>(baru)</small>{% endif %}</span></div>
+            <div class="ms-mover-track"><i style="width: {{ r.change_width|stringformat:'f' }}%"></i></div>
+          </div>
+          {% empty %}<p class="subtext">Tidak ada menu yang naik signifikan.</p>{% endfor %}
+        </div>
+        <div>
+          <h3>▼ Turun</h3>
+          {% for r in movers.falling %}
+          <div class="ms-mover is-down">
+            <div class="ms-mover-label"><strong>{{ r.name }}</strong><span>{{ r.change|floatformat:"-3" }} <small>({{ r.change_pct|floatformat:0 }}%)</small></span></div>
+            <div class="ms-mover-track"><i style="width: {{ r.change_width|stringformat:'f' }}%"></i></div>
+          </div>
+          {% empty %}<p class="subtext">Tidak ada menu yang turun signifikan.</p>{% endfor %}
+        </div>
+      </div>
+      {% if movers.lost %}
+      <p class="ms-footnote"><strong>Tidak terjual lagi:</strong> {% for r in movers.lost %}{{ r.name }} ({{ r.previous_quantity|floatformat:"-3" }} unit periode lalu){% if not forloop.last %}, {% endif %}{% endfor %}.</p>
+      {% endif %}
+      {% else %}
+      <p class="subtext">Belum ada data item pada periode pembanding ({{ prev_start|date:"d M" }} – {{ prev_end|date:"d M Y" }}).</p>
+      {% endif %}
+      {% if unsold %}
+      <details class="ms-unsold">
+        <summary>{{ unsold|length }} menu aktif tidak terjual di periode ini</summary>
+        <p>{% for p in unsold %}{{ p.name }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+      </details>
+      {% endif %}
+    </section>
 
     <section class="panel menu-sales-list" aria-labelledby="menu-sales-list-title">
-      <h2 id="menu-sales-list-title">Daftar item terjual</h2>
+      <div class="ms-card-head">
+        <h2 id="menu-sales-list-title">Daftar item terjual</h2>
+        <form method="get" class="ms-inline-sort">
+          {% for key, value in request.GET.items %}{% if key != 'sort' and key != 'page' %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endfor %}
+          <label for="ms-sort">Urutkan</label>
+          <select id="ms-sort" name="sort" data-autosubmit>
+            {% for value, label in filters.fields.sort.choices %}<option value="{{ value }}"{% if filters.cleaned_data.sort == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+          <noscript><button class="btn small secondary" type="submit">OK</button></noscript>
+        </form>
+      </div>
       {% if page.object_list %}
       <ul class="menu-sales-rows">
         {% for row in page %}
         <li>
-          <div class="menu-sales-item"><strong>{{ row.name }}</strong><small>{{ row.kind_label }}</small>
-            {% for channel, quantity in row.channel_breakdown %}
-              <small>{{ channel }} · {{ quantity|floatformat:"-3" }} unit</small>
-            {% endfor %}
+          <div class="menu-sales-item">
+            <strong>{{ row.name }}</strong>
+            <div class="ms-tags">
+              <small class="ms-tag">{{ row.kind_label }}</small>
+              {% if row.quadrant_label %}<small class="ms-tag ms-tag--{{ row.quadrant }}">{{ row.quadrant_label }}</small>{% endif %}
+              {% if row.is_new %}<small class="ms-tag ms-tag--new">Baru terjual</small>{% endif %}
+            </div>
+            <div class="ms-row-bar"><i style="width: {% widthratio row.quantity list_peak 100 %}%"></i></div>
+            <small class="ms-channels">{% for channel, quantity in row.channel_breakdown %}{{ channel }} {{ quantity|floatformat:"-3" }}{% if not forloop.last %} · {% endif %}{% endfor %}</small>
           </div>
-          <div><small>Unit</small><strong>{{ row.quantity|floatformat:"-3" }}</strong></div>
+          <div><small>Unit</small><strong>{{ row.quantity|floatformat:"-3" }}</strong>
+            {% if row.change_pct is not None %}<small class="ms-delta {% if row.change > 0 %}is-up{% elif row.change < 0 %}is-down{% endif %}">{% if row.change > 0 %}▲ +{% elif row.change < 0 %}▼ {% endif %}{{ row.change_pct|floatformat:0 }}%</small>{% endif %}</div>
           <div><small>Nominal item</small><strong>{% if row.priced_quantity %}{{ row.amount|rupiah }}{% else %}—{% endif %}</strong>
-          {% if row.priced_quantity and row.priced_quantity != row.quantity %}<small>Sebagian unit</small>{% endif %}</div>
+            {% if row.priced_quantity and row.priced_quantity != row.quantity %}<small>Sebagian unit</small>{% endif %}</div>
+          <div><small>Margin/unit</small>{% if row.unit_margin is not None %}<strong>{{ row.unit_margin|rupiah }}</strong><small>{{ row.margin_pct|floatformat:0 }}% · HPP {{ row.unit_cost|rupiah }}</small>{% else %}<strong>—</strong><small>HPP belum ada</small>{% endif %}</div>
           <div>{% if row.has_monthly %}<small>Rekap periode</small>{% else %}<small>Terakhir terjual</small><strong>{{ row.last_date|date:"d M Y" }}</strong>{% endif %}</div>
         </li>
         {% endfor %}
@@ -90,5 +298,6 @@
       {% endif %}
     </section>
   {% endif %}
+  <div class="ms-tip" role="status" aria-live="polite" hidden></div>
 </div>
 {% endblock %}

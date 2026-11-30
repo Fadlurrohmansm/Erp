@@ -1,3 +1,4 @@
+from datetime import timedelta
 from decimal import Decimal
 
 from django import forms
@@ -9,6 +10,7 @@ from django.db.models.functions import Lower, Trim
 from django.shortcuts import render
 from django.utils import timezone
 
+from . import menu_insights as mi
 from .models import Channel, POSCostImport, Product, Sale, SaleItem
 
 
@@ -26,7 +28,7 @@ class MenuSalesFilters(forms.Form):
     q = forms.CharField(label='Cari menu', required=False, max_length=100)
     sort = forms.ChoiceField(
         label='Urutkan', required=False,
-        choices=[('quantity', 'Unit terbanyak'), ('amount', 'Nominal tertinggi'), ('name', 'Nama A–Z')],
+        choices=[('quantity', 'Unit terbanyak'), ('amount', 'Nominal tertinggi'), ('margin', 'Margin per unit'), ('growth', 'Kenaikan terbesar'), ('name', 'Nama A–Z')],
     )
 
     def __init__(self, *args, channels, **kwargs):
@@ -82,6 +84,12 @@ def collect_menu_sales(sales, branch_id, monthly=()):
     )
 
     rows = {}
+    daily = {}
+
+    def add_day(day, kind, quantity):
+        if day:
+            bucket = daily.setdefault(day, {})
+            bucket[kind] = bucket.get(kind, Decimal(0)) + quantity
 
     def add(name, kind, quantity, amount, last_date, channel, monthly=False):
         key = (name.strip().casefold(), kind)
@@ -113,6 +121,8 @@ def collect_menu_sales(sales, branch_id, monthly=()):
     for item in grouped:
         add(item['product_name'], item['product__sales_kind'], item['units_sold'],
             item['amount'], item['last_date'], item['sale__channel_name'])
+    for item in items.order_by().values('sale__date', 'product__sales_kind').annotate(units_sold=Sum('quantity')):
+        add_day(item['sale__date'], item['product__sales_kind'], Decimal(item['units_sold']))
     for lines, sale_date, channel, channel_id in pos_sources.values_list(
         'lines', 'sale__date', 'sale__channel_name', 'sale__channel_id',
     ).iterator():
@@ -125,6 +135,7 @@ def collect_menu_sales(sales, branch_id, monthly=()):
                 # Historical POS snapshots used the same seblak name rule for portions.
                 kind = line.get('sales_kind') or ('main' if 'seblak' in name.casefold() else 'addon')
                 add(name, kind, Decimal(str(line['quantity'])), None, sale_date, channel)
+                add_day(sale_date, kind, Decimal(str(line['quantity'])))
 
     for _, channel, _, _, name, kind, quantity, amount, _ in monthly:
         add(name, kind, quantity, Decimal(str(amount)), None, channel, monthly=True)
@@ -132,7 +143,31 @@ def collect_menu_sales(sales, branch_id, monthly=()):
     for row in rows.values():
         row['channel_breakdown'] = sorted(row['channels'].items())
 
-    return list(rows.values()), coverage
+    return list(rows.values()), coverage, daily
+
+
+PRESETS = [('7', '7 hari'), ('30', '30 hari'), ('month', 'Bulan ini'), ('last_month', 'Bulan lalu'), ('90', '90 hari')]
+
+
+def preset_ranges(today):
+    first = today.replace(day=1)
+    last_month_end = first - timedelta(days=1)
+    return {
+        '7': (today - timedelta(days=6), today),
+        '30': (today - timedelta(days=29), today),
+        'month': (first, today),
+        'last_month': (last_month_end.replace(day=1), last_month_end),
+        '90': (today - timedelta(days=89), today),
+    }
+
+
+def period_rows(branch_id, channel_id, start, end):
+    sales = Sale.objects.filter(branch_id=branch_id, status='posted', date__range=(start, end))
+    if channel_id:
+        sales = sales.filter(channel_id=channel_id)
+    monthly = monthly_menu_sales(branch_id, channel_id, start, end)
+    rows, coverage, daily = collect_menu_sales(sales, branch_id, monthly)
+    return rows, coverage, daily, monthly
 
 
 @login_required
@@ -140,39 +175,82 @@ def menu_sales(request):
     today = timezone.localdate()
     branch_id = request.branch.pk
     channels = list(Channel.objects.filter(branch_id=branch_id).values_list('pk', 'name'))
+    params = request.GET.dict()
+    ranges = preset_ranges(today)
+    preset = params.pop('preset', '')
+    if preset in ranges:
+        params['start'], params['end'] = (d.isoformat() for d in ranges[preset])
     initial = {'start': today.replace(day=1).isoformat(), 'end': today.isoformat(), 'sort': 'quantity'}
-    form = MenuSalesFilters({**initial, **request.GET.dict()}, channels=channels)
+    form = MenuSalesFilters({**initial, **params}, channels=channels)
     if not form.is_valid():
-        return render(request, 'operations/menu_sales.html', {'filters': form})
+        return render(request, 'operations/menu_sales.html', {'filters': form, 'presets': PRESETS})
 
     filters = form.cleaned_data
-    sales = Sale.objects.filter(
-        branch_id=branch_id, status='posted', date__range=(filters['start'], filters['end']),
-    )
-    if filters['channel']:
-        sales = sales.filter(channel_id=filters['channel'])
-    monthly = monthly_menu_sales(branch_id, filters['channel'], filters['start'], filters['end'])
-    rows, coverage = collect_menu_sales(sales, branch_id, monthly)
+    start, end, kind = filters['start'], filters['end'], filters['kind']
+    active_preset = next((key for key, (a, b) in ranges.items() if (a, b) == (start, end)), '')
+    rows, coverage, daily, monthly = period_rows(branch_id, filters['channel'], start, end)
+    prev_start, prev_end = mi.previous_period(start, end)
+    prev_rows, _, _, _ = period_rows(branch_id, filters['channel'], prev_start, prev_end)
     monthly_periods = sorted({(row[1], row[2], row[3], row[8]) for row in monthly})
-    rows = [row for row in rows if not filters['kind'] or row['kind'] == filters['kind']]
+    rows = [row for row in rows if not kind or row['kind'] == kind]
+    prev_rows = [row for row in prev_rows if not kind or row['kind'] == kind]
+
+    products = list(Product.objects.filter(branch_id=branch_id).prefetch_related('recipes__ingredient'))
+    mi.attach_margin(rows, products)
     sorted_by_quantity = sorted(rows, key=lambda row: (-row['quantity'], row['name'].casefold()))
     total_units = sum((row['quantity'] for row in rows), Decimal(0))
-    top = sorted_by_quantity[:5]
-    for row in top:
+    for row in rows:
         row['share'] = round(row['quantity'] * 100 / total_units, 1) if total_units else 0
+    totals, colors = mi.channel_palette(rows)
+
+    def summary(items):
+        return {
+            'units': sum((r['quantity'] for r in items), Decimal(0)),
+            'portions': sum((r['quantity'] for r in items if r['kind'] == 'main'), Decimal(0)),
+            'menus': len(items),
+            'amount': sum((r['amount'] for r in items), Decimal(0)),
+        }
+    now, before = summary(rows), summary(prev_rows)
+    stats = [
+        {'label': 'Unit terjual', 'value': now['units'], 'delta': mi.pct_change(now['units'], before['units'])},
+        {'label': 'Porsi menu utama', 'value': now['portions'], 'delta': mi.pct_change(now['portions'], before['portions'])},
+        {'label': 'Menu berbeda', 'value': now['menus'], 'delta': mi.pct_change(now['menus'], before['menus'])},
+        {'label': 'Nominal item', 'value': now['amount'], 'money': True,
+         'delta': mi.pct_change(now['amount'], before['amount'])},
+    ]
+    margin_total = sum((r.get('margin_total') or 0 for r in rows), Decimal(0))
+    with_margin = [r for r in rows if r.get('unit_margin') is not None]
+
+    ctx = {
+        'filters': form, 'presets': PRESETS, 'active_preset': active_preset,
+        'coverage': coverage, 'monthly_periods': monthly_periods,
+        'stats': stats, 'menu_count': len(rows), 'total_units': total_units,
+        'has_amount': any(row['priced_quantity'] for row in rows),
+        'missing_amount': any(row['priced_quantity'] != row['quantity'] for row in rows),
+        'prev_start': prev_start, 'prev_end': prev_end,
+        'top_bars': mi.top_bars(rows, colors),
+        'channel_mix': mi.channel_mix(totals, colors),
+        'pareto': mi.pareto(rows),
+        'trend': mi.daily_trend(daily, start, end, kind),
+        'weekday': mi.weekday_profile(daily, start, end, kind),
+        'engineering': mi.menu_engineering(rows if kind else [r for r in rows if r['kind'] == 'main']),
+        'engineering_scope': KINDS.get(kind or 'main'),
+        'movers': mi.movers(rows, prev_rows),
+        'unsold': mi.unsold_products(rows, products, kind),
+        'margin_total': margin_total, 'margin_coverage': len(with_margin),
+    }
+    ctx['insights'] = mi.build_insights(ctx)
 
     query = filters['q'].casefold()
     visible = [row for row in sorted_by_quantity if query in row['name'].casefold()]
     if filters['sort'] == 'amount':
         visible.sort(key=lambda row: (not row['priced_quantity'], -row['amount']))
+    elif filters['sort'] == 'margin':
+        visible.sort(key=lambda row: (row['unit_margin'] is None, -(row['unit_margin'] or 0)))
+    elif filters['sort'] == 'growth':
+        visible.sort(key=lambda row: -row['change'])
     elif filters['sort'] == 'name':
         visible.sort(key=lambda row: row['name'].casefold())
-    page = Paginator(visible, 20).get_page(request.GET.get('page'))
-    return render(request, 'operations/menu_sales.html', {
-        'filters': form, 'page': page, 'coverage': coverage, 'monthly_periods': monthly_periods,
-        'top': top, 'menu_count': len(rows), 'total_units': total_units,
-        'portions': sum(row['quantity'] for row in rows if row['kind'] == 'main'),
-        'amount': sum(row['amount'] for row in rows),
-        'has_amount': any(row['priced_quantity'] for row in rows),
-        'missing_amount': any(row['priced_quantity'] != row['quantity'] for row in rows),
-    })
+    ctx['page'] = Paginator(visible, 20).get_page(request.GET.get('page'))
+    ctx['list_peak'] = sorted_by_quantity[0]['quantity'] if sorted_by_quantity else 0
+    return render(request, 'operations/menu_sales.html', ctx)
