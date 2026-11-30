@@ -26,6 +26,14 @@
       <div class="panel"><span>Nominal item tercatat</span><strong>{% if has_amount %}{{ amount|rupiah }}{% else %}—{% endif %}</strong></div>
     </section>
 
+    {% if monthly_periods %}
+    <aside class="info-banner menu-sales-coverage">
+      {% for channel, start, end in monthly_periods %}
+      <p>{{ channel }} · Rekap item {{ start|date:"d M Y" }}–{{ end|date:"d M Y" }}. Rincian ini tersedia untuk periode penuh.</p>
+      {% endfor %}
+    </aside>
+    {% endif %}
+
     {% if coverage.missing or coverage.partial or missing_amount %}
     <aside class="info-banner menu-sales-coverage">
       {% if coverage.missing or coverage.partial %}
@@ -58,11 +66,15 @@
       <ul class="menu-sales-rows">
         {% for row in page %}
         <li>
-          <div class="menu-sales-item"><strong>{{ row.name }}</strong><small>{{ row.kind_label }}</small></div>
+          <div class="menu-sales-item"><strong>{{ row.name }}</strong><small>{{ row.kind_label }}</small>
+            {% for channel, quantity in row.channel_breakdown %}
+              <small>{{ channel }} · {{ quantity|floatformat:"-3" }} unit</small>
+            {% endfor %}
+          </div>
           <div><small>Unit</small><strong>{{ row.quantity|floatformat:"-3" }}</strong></div>
           <div><small>Nominal item</small><strong>{% if row.priced_quantity %}{{ row.amount|rupiah }}{% else %}—{% endif %}</strong>
           {% if row.priced_quantity and row.priced_quantity != row.quantity %}<small>Sebagian unit</small>{% endif %}</div>
-          <div><small>Terakhir terjual</small><strong>{{ row.last_date|date:"d M Y" }}</strong></div>
+          <div>{% if row.has_monthly %}<small>Rekap periode</small>{% else %}<small>Terakhir terjual</small><strong>{{ row.last_date|date:"d M Y" }}</strong>{% endif %}</div>
         </li>
         {% endfor %}
       </ul>
