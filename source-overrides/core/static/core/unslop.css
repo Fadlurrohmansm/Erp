@@ -226,3 +226,120 @@ input[type=checkbox],input[type=radio]{accent-color:var(--u-olive)}
   .app:has(> .mobile-dock){--phone-surface:var(--u-bg);--phone-border:var(--u-line);--phone-ink:var(--u-text);--phone-muted:var(--u-text-2)}
 }
 .branch-picker+.branch-add{display:block;padding:8px 12px 0}
+
+/* ===== Per-tab pass ===== */
+svg.icon{stroke-width:1.5}
+
+/* Shared: heading with actions on the right, actions wrap under on phones */
+.page-heading>.actions{flex-wrap:wrap;justify-content:flex-end}
+.page-heading>.actions>.btn{flex:0 0 auto}
+.filters{flex-wrap:wrap}
+.filters>input[type=search],.filters>input[type=text]{flex:1 1 280px}
+.filters>.btn,.filters>.text-link{flex:0 0 auto;min-width:96px;border-radius:var(--u-r-ctl)}
+.filters>.text-link{border:0;background:transparent;color:var(--u-olive)}
+.table-wrap td .actions{flex-wrap:nowrap;gap:6px;align-items:center}
+.table-wrap td .actions>.btn{flex:0 0 auto}
+.btn.small.danger{min-width:34px;padding-inline:8px}
+.table-wrap td .btn.small.danger{width:auto}
+td.empty,.empty{color:var(--u-text-2)}
+
+/* Penjualan */
+.sales-list-workflow .workflow-header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:24px}
+.sales-list-workflow .workflow-header h1{font-size:30px;margin:0 0 4px}
+.sales-list-workflow .workflow-header .subtext{margin:0}
+.sales-list-workflow .sales-quick-actions{display:flex;gap:8px;width:auto;margin:0;flex-wrap:wrap}
+.sales-list-workflow .sales-quick-actions>.btn{flex:0 0 auto}
+.workflow-card{padding:24px}
+.workflow-card h2{margin-bottom:12px}
+.sales-filters{align-items:end}
+.sales-filters label{font-size:13px}
+
+/* Absensi */
+.att-heading p{color:var(--u-text-3);font-size:13px}
+.att-button,.att-month-nav a{font-weight:500;font-size:13px;border-radius:var(--u-r-ctl);background:var(--u-card);border-color:var(--u-line-strong);color:var(--u-text)}
+.att-button:hover,.att-month-nav a:hover{background:var(--u-raised);border-color:var(--u-line-strong)}
+.att-button--lime{background:var(--u-lime);border-color:rgba(31,42,13,.12);color:var(--u-lime-ink)}
+.att-button--lime:hover{background:#cdea5a}
+.att-button--quiet{background:transparent;border-color:transparent;color:var(--u-text-2)}
+.att-button--quiet:hover{background:rgba(28,29,26,.05);color:var(--u-text)}
+.att-button--danger{background:#fdf1f0;color:var(--u-neg);border-color:rgba(194,54,47,.18)}
+.att-page .calendar .att-status{font-weight:500;border-radius:4px}
+.att-page .calendar td:has([data-attendance-check]:checked)>a{background:var(--u-lime-soft);border-color:var(--u-olive);box-shadow:inset 0 0 0 1px var(--u-olive)}
+.calendar th{font-weight:500;color:var(--u-text-3)}
+
+/* Karyawan & Jabatan */
+.filters-panel{padding:16px}
+.filters-panel .filters{margin:0}
+
+/* Payroll */
+.pr-page h1{letter-spacing:-.01em;font-weight:600;font-size:30px}
+.pr-page h2{letter-spacing:0;font-weight:600}
+.pr-meta{color:var(--u-text-3);font-size:12px}
+.pr-surface,.pr-overview{border:1px solid var(--u-line);border-radius:var(--u-r-card);background:var(--u-card)}
+.pr-overview{padding:24px}
+.pr-payment-filter{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pr-payment-filter label{flex-basis:100%;font-weight:500;color:var(--u-text-2)}
+.pr-payment-filter input[type=month]{flex:0 1 220px;min-height:44px}
+.pr-payment-filter .btn{flex:0 0 auto}
+.pr-filter label{font-weight:500;color:var(--u-text-2)}
+.pr-metric{border:0;border-radius:12px;background:var(--u-raised)}
+.pr-metric-main{background:var(--u-lime-soft);border:0}
+.pr-metric dt{color:var(--u-text-2);font-size:13px}
+.pr-metric dd{font-weight:500;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.pr-link{color:var(--u-olive);font-weight:500}
+.pr-status{border-radius:var(--u-r-tag);font-weight:500;font-size:12px}
+.pr-slip-amount{background:var(--u-raised);border-radius:10px}
+.pr-settings>summary{color:var(--u-olive);font-weight:500;cursor:pointer}
+
+/* Laporan keuangan: a P&L reads like a receipt */
+.report-row{font-size:14px;color:var(--u-text-2);border-bottom:1px solid var(--u-line);padding:12px 0}
+.report-row>:last-child{font-family:var(--u-mono);font-size:13px;color:var(--u-text);font-weight:400;font-variant-numeric:tabular-nums;white-space:nowrap}
+.report-row strong{font-weight:500}
+.report-row small{font-size:12px;color:var(--u-text-3)}
+.report-row.group{color:var(--u-text);font-weight:500;padding-top:16px}
+.report-row.group>:last-child{font-weight:500}
+.report-row.final{background:var(--u-lime-soft);color:var(--u-lime-ink);border:1px solid rgba(74,99,24,.14);border-radius:12px;padding:16px;font-size:16px;font-weight:500}
+.report-row.final>:last-child{font-size:18px;font-weight:500;color:var(--u-lime-ink)}
+.channel-row{font-size:14px;color:var(--u-text-2);border-bottom:1px solid var(--u-line)}
+.channel-row strong{font-family:var(--u-mono);font-size:13px;font-weight:400;color:var(--u-text)}
+.channel-dot{border-radius:50%;background:#a3a59e}
+.channel-dot[data-channel*="Shopee"]{background:#e0703c}
+.channel-dot[data-channel*="Grab"]{background:#2f9e5b}
+.channel-dot[data-channel*="Go"]{background:#c2362f}
+.channel-dot[data-channel="Offline"]{background:#6f716a}
+.info-banner.warning{background:#fbf5e6;color:#6a4c13}
+.pill.neutral{background:var(--u-raised);color:var(--u-text-2)}
+
+@media (max-width:720px){
+  .sales-list-workflow .sales-quick-actions{width:100%;display:grid;grid-template-columns:1fr 1fr}
+  .sales-list-workflow .sales-quick-actions>.btn:last-child{grid-column:1/-1;order:-1}
+  .page-heading{flex-wrap:wrap}
+  .page-heading>.actions{width:100%;justify-content:stretch}
+  .page-heading>.actions>.btn{flex:1 1 140px}
+  .filters>.btn,.filters>.text-link{flex:1 1 96px}
+  .workflow-card,.pr-overview{padding:16px}
+  .pr-payment-filter input[type=month]{flex:1 1 160px}
+  .att-heading{flex-wrap:wrap}
+  .att-heading-actions{display:flex;gap:4px;flex-wrap:wrap}
+  .att-button--quiet{min-height:40px;padding-inline:10px}
+  .report-row.final{font-size:15px}
+  /* Phone card labels from table heads */
+  .mobile-cell-label,td[data-label]::before{text-transform:none;letter-spacing:0;font-weight:500;color:var(--u-text-3)}
+}
+.channel-row .channel-dot[data-channel]{background:#a3a59e}
+.channel-row .channel-dot[data-channel*="Shopee"]{background:#e0703c}
+.channel-row .channel-dot[data-channel*="Grab"]{background:#2f9e5b}
+.channel-row .channel-dot[data-channel^="Go"]{background:#c2362f}
+.channel-row .channel-dot[data-channel="Offline"]{background:#6f716a}
+.btn.pr-primary{background:var(--u-lime);color:var(--u-lime-ink)}
+.att-filter-form .att-button,.att-filter-form button{background:var(--u-card);border:1px solid var(--u-line-strong);color:var(--u-text)}
+.att-page select,.att-page input:not([type=checkbox]){font-size:15px;font-weight:400}
+.report-row>:first-child{flex:1 1 auto;min-width:0}
+.report-row>:last-child{flex:0 0 auto}
+@media (max-width:720px){
+  .sales-list-workflow .sales-quick-actions>.btn:first-child{grid-column:auto}
+  .mobile-cell-label{font-family:var(--u-sans);font-size:12px}
+  .table-wrap table:has(td.empty) thead{display:none}
+  .table-wrap td.empty{white-space:normal}
+  .table-wrap table:has(td.empty){min-width:0!important;width:100%}
+}
