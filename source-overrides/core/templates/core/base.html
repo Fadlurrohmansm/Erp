@@ -1,5 +1,5 @@
 {% load static erp %}<!DOCTYPE html>
-<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="color-scheme" content="light"><meta name="theme-color" content="#ffffff"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ERP UMKM"><link rel="manifest" href="{% url 'web_manifest' %}"><link rel="apple-touch-icon" href="{% static 'core/icons/erp-umkm-192.png' %}"><title>{% block title %}Dashboard{% endblock %} · {{ business.name|default:'Usaha F&B' }}</title><link rel="stylesheet" href="{% static 'core/erp.css' %}?v=2.57"><script src="{% static 'core/erp.js' %}?v=2.55" defer></script>{% block extra_head %}{% endblock %}</head>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="color-scheme" content="light"><meta name="theme-color" content="#ffffff"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ERP UMKM"><link rel="manifest" href="{% url 'web_manifest' %}"><link rel="apple-touch-icon" href="{% static 'core/icons/erp-umkm-192.png' %}"><title>{% block title %}Dashboard{% endblock %} · {{ business.name|default:'Usaha F&B' }}</title><link rel="stylesheet" href="{% static 'core/erp.css' %}?v=2.57"><script src="{% static 'core/erp.js' %}?v=2.55" defer></script>{% block extra_head %}{% endblock %}<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap"><link rel="stylesheet" href="{% static 'core/unslop.css' %}?v=1"></head>
 <body class="{% block body_class %}{% endblock %}">
 <a class="skip-link" href="#main-content">Langsung ke konten</a>
 <svg xmlns="http://www.w3.org/2000/svg" class="svg-defs" aria-hidden="true"><defs>
@@ -14,11 +14,13 @@
 <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="m9 3 1-2h4l1 2 3 2 3 1v4l-2 2 2 3v4l-3 1-3 2h-5l-1-2-4-1-2-3v-4l2-2V6l4-3Z"/></symbol>
 <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 21 3.5 12A5.5 5.5 0 0 1 12 5a5.5 5.5 0 0 1 8.5 7L12 21Z"/></symbol>
 <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
 <symbol id="i-logout" viewBox="0 0 24 24"><path d="M11 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h6m3-12 4 4-4 4m-5-4h9"/></symbol>
 </defs></svg>
 <div class="mobile-shade" id="nav-shade"></div>
 <aside class="sidebar" id="sidebar">
-<a class="brand" href="{% url 'dashboard' %}"><span class="brand-icon"><svg class="icon"><use href="#i-heart"/></svg></span><span>{{ business.name|default:'Usaha F&B' }}<small>RUANG KELOLA USAHA</small></span></a>
+<a class="brand" href="{% url 'dashboard' %}"><span class="brand-icon"><svg class="icon"><use href="#i-heart"/></svg></span><span>{{ business.name|default:'Usaha F&B' }}<small>RUANG KELOLA USAHA</small></span></a><button class="sidebar-close" type="button" aria-label="Tutup menu"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
 <div class="branch-picker">{% if branches %}<form method="post" action="{% url 'branch_switch' %}">{% csrf_token %}{% if selected_branch %}<input type="hidden" name="_branch_id" value="{{ selected_branch.pk }}">{% endif %}<label for="branch-select">Cabang aktif</label><select name="branch_id" id="branch-select" onchange="this.form.submit()">{% for branch in branches %}<option value="{{ branch.pk }}" {% if selected_branch.pk == branch.pk %}selected{% endif %}>{{ branch.name }}</option>{% endfor %}</select><noscript><button class="btn small">Pilih</button></noscript></form>{% endif %}<a href="{% url 'branch_create' %}" class="branch-add">+ Tambah cabang</a></div><a class="branch-add" href="{% url 'branch_list' %}">Kelola cabang</a><div class="workspace-label"><span class="live-dot"></span> Operasional usaha <span class="version">v2.31</span></div>
 <p class="nav-caption">OPERASIONAL</p><nav aria-label="Navigasi utama">
 <a href="{% url 'dashboard' %}" data-nav="dashboard"><svg class="icon"><use href="#i-grid"/></svg>Ringkasan</a>
@@ -44,7 +46,7 @@
 <a href="{% url 'payroll_list' %}" data-nav="payroll"><svg class="icon"><use href="#i-wallet"/></svg>Payroll</a>
 <a href="{% url 'reports' %}" data-nav="reports"><svg class="icon"><use href="#i-chart"/></svg>Laporan keuangan</a>
 </nav>
-<a class="settings-link" href="{% url 'account_settings' %}" data-nav="account">Akun & password</a><div class="sidebar-bottom"><div class="sidebar-note"><span>Diracik dengan cinta.</span><small>{{ business.tagline|default:'Terima kasih atas kunjungan Anda.' }}</small><svg class="icon"><use href="#i-heart"/></svg></div><a class="settings-link" href="{% url 'business_settings' %}" data-nav="business_settings"><svg class="icon"><use href="#i-settings"/></svg> Pengaturan usaha</a>
+<a class="settings-link" href="{% url 'account_settings' %}" data-nav="account"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg>Akun & password</a><div class="sidebar-bottom"><div class="sidebar-note"><span>Diracik dengan cinta.</span><small>{{ business.tagline|default:'Terima kasih atas kunjungan Anda.' }}</small><svg class="icon"><use href="#i-heart"/></svg></div><a class="settings-link" href="{% url 'business_settings' %}" data-nav="business_settings"><svg class="icon"><use href="#i-settings"/></svg> Pengaturan usaha</a>
 <form class="sidebar-logout" action="{% url 'logout' %}" method="post">
   {% csrf_token %}
   {% if selected_branch %}<input type="hidden" name="_branch_id" value="{{ selected_branch.pk }}">{% endif %}
@@ -58,19 +60,18 @@
 {% block content %}{% endblock %}
 <footer class="footer"><span>{{ business.name|default:'Usaha F&B' }} <span>·</span> Ruang kelola usahamu.</span><span>Semua angka dalam Rupiah</span></footer>
 </main>
-{% if section != "dashboard" %}
 <nav class="mobile-dock" aria-label="Navigasi cepat">
-  <a href="{% url 'dashboard' %}"><svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg><span>Ringkasan</span></a>
+  <a href="{% url 'dashboard' %}" data-nav="dashboard"><svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg><span>Ringkasan</span></a>
   <a href="{% url 'sale_list' %}" data-nav="sale pos_import menu_sales"><svg class="icon" aria-hidden="true"><use href="#i-bag"/></svg><span>Penjualan</span></a>
   <a href="{% url 'attendance_list' %}" data-nav="attendance"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg><span>Absensi</span></a>
   <a href="{% url 'payroll_list' %}" data-nav="payroll"><svg class="icon" aria-hidden="true"><use href="#i-wallet"/></svg><span>Payroll</span></a>
   <button id="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg><span>Menu</span></button>
 </nav>
-{% endif %}
 </div>
 
 {% block scripts %}{% endblock %}
 <script>
+document.querySelector('.sidebar-close')?.addEventListener('click',()=>document.getElementById('nav-shade')?.click());
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('{% url "service_worker" %}', {scope: '/'}).catch(() => {});
 </script>
 <dialog id="action-confirm-dialog" aria-labelledby="action-confirm-title"><div class="action-dialog-head"><h2 id="action-confirm-title">Konfirmasi</h2><button type="button" class="btn small secondary" data-close-action-dialog aria-label="Tutup konfirmasi">Tutup</button></div><div id="action-confirm-content"></div></dialog></body></html>
