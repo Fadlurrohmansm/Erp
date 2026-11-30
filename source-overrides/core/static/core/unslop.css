@@ -1,0 +1,188 @@
+/*
+  Unslop layer: loaded after erp.css and page stylesheets.
+  Direction: hangat, cekatan, teliti soal angka. Dapur dan kasir seblak.
+  Quiet neutral chrome, lime only where it means something, Rupiah set like a receipt.
+  Method from "unslop" by Damir Sokolovsky (@heydamir), CC BY 4.0, https://github.com/heydamir/unslop
+*/
+:root{
+  --u-bg:#f5f5f3;--u-card:#fff;--u-raised:#efefec;--u-sunk:#ebebe7;
+  --u-line:rgba(28,29,26,.09);--u-line-strong:rgba(28,29,26,.16);
+  --u-text:#1c1d1a;--u-text-2:#52544e;--u-text-3:#6f716a;
+  --u-lime:#d8f36a;--u-lime-soft:#eef8c8;--u-lime-ink:#1f2a0d;--u-olive:#4a6318;
+  --u-pos:#2f7d3a;--u-neg:#c2362f;
+  --u-r-ctl:10px;--u-r-card:16px;--u-r-tag:6px;
+  --u-ease:cubic-bezier(.22,1,.36,1);
+  --u-sans:"Figtree",Inter,"Segoe UI",system-ui,sans-serif;
+  --u-mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+  --pink:var(--u-lime);--pink-dark:#c4e04f;--pink-light:var(--u-lime-soft);
+  --ink:var(--u-text);--muted:var(--u-text-3);--line:var(--u-line);--bg:var(--u-bg);
+  --radius:var(--u-r-card);--shadow:0 1px 2px rgba(0,0,0,.04);
+}
+
+/* 1. Base surfaces and type */
+html body{background:var(--u-bg);background-image:none;font-family:var(--u-sans);color:var(--u-text);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--u-sans);letter-spacing:0;color:var(--u-text)}
+h1{font-size:30px;line-height:1.15;font-weight:600;letter-spacing:-.01em;margin:0 0 4px}
+h2{font-size:17px;line-height:1.3;font-weight:600}
+h3{font-size:14px;font-weight:600}
+.subtext,.muted{color:var(--u-text-2)}
+.subtext{font-size:13px;line-height:1.45}
+p{color:inherit}
+em,i{font-style:normal}
+
+/* Eyebrows and table heads: sentence case, no wide tracking */
+.eyebrow{font-size:12px;font-weight:500;letter-spacing:0;color:var(--u-text-3);text-transform:none;margin:0 0 4px}
+.eyebrow:first-letter{text-transform:uppercase}
+table th,.nav-caption,.brand small{letter-spacing:0!important}
+table th{text-transform:lowercase;font-size:12px;font-weight:500;color:var(--u-text-3);background:transparent}
+table th::first-letter{text-transform:uppercase}
+
+/* Figures: receipt-style tabular numbers */
+.number,td.number,.kpi-value,.stat-amount,.dash-hero-value,.dash-metric>strong,.dash-trend-total strong,.dash-split strong,.dash-kpis strong,.mini-stat strong,.salary-payment-summary strong,.daily-net-headline strong,.daily-sales-totals strong,[class*="-value"],.ms-kpi strong{font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
+
+/* 2. Sidebar: quiet, dense, one active state (markup untouched) */
+.sidebar{background:#ededea;border-right:1px solid var(--u-line);padding:24px 16px 16px}
+.brand{font-size:17px;font-weight:600;letter-spacing:0;gap:10px}
+.brand small{font-size:12px;font-weight:400;color:var(--u-text-3);text-transform:lowercase;margin-top:0}
+.brand small:first-letter{text-transform:uppercase}
+.brand-icon{width:36px;height:36px;border-radius:10px;background:var(--u-text);color:var(--u-lime);box-shadow:none}
+.brand-icon .icon{width:18px;height:18px}
+.branch-picker{background:var(--u-card);border:1px solid var(--u-line);border-radius:12px;padding:12px;margin-top:20px}
+.branch-picker label{font-size:12px;color:var(--u-text-3)}
+.branch-picker select{border:1px solid var(--u-line-strong);border-radius:8px;background:var(--u-card);color:var(--u-text);font-size:13px;min-height:36px}
+.branch-add{color:var(--u-olive);font-size:12px}
+.workspace-label{background:transparent;border:0;padding:8px 4px;margin:12px 0 0;font-size:12px;color:var(--u-text-3);border-radius:0}
+.version{font-family:var(--u-mono);font-size:11px}
+.nav-caption{font-size:12px;font-weight:500;color:var(--u-text-3);text-transform:lowercase;margin:24px 12px 8px}
+.nav-caption::first-letter{text-transform:uppercase}
+.sidebar nav a,.settings-link,.hpp-sidebar>summary{min-height:36px;padding:8px 12px;margin:2px 0;border-radius:var(--u-r-ctl);background:transparent;color:var(--u-text-2);font-size:14px;font-weight:500;gap:10px;box-shadow:none;transition:background-color .15s var(--u-ease),color .15s var(--u-ease)}
+.sidebar nav a .icon,.settings-link .icon{width:18px;height:18px;stroke-width:1.5;color:var(--u-text-3)}
+.sidebar nav a:hover,.settings-link:hover,.hpp-sidebar>summary:hover{background:rgba(28,29,26,.05);color:var(--u-text)}
+.sidebar nav a.active,.settings-link.active,.erp-overview .sidebar nav a.active{background:var(--u-card);color:var(--u-text);font-weight:500;box-shadow:0 0 0 1px var(--u-line),0 1px 2px rgba(0,0,0,.04)}
+.sidebar nav a.active .icon,.settings-link.active .icon{color:var(--u-olive)}
+.sidebar nav a.active::after{width:6px;height:6px;background:var(--u-olive)}
+.hpp-sidebar>summary{font-weight:500;cursor:pointer}
+.hpp-sidebar a{padding-left:40px!important;font-size:13px!important}
+.sidebar-note{background:transparent;border:0;border-top:1px solid var(--u-line);border-radius:0;padding:12px 4px}
+.sidebar-note>span{font-size:12px;font-weight:500;color:var(--u-text-2)}
+.sidebar-note small{color:var(--u-text-3);font-size:12px}
+.sidebar-note .icon{color:var(--u-text-3)}
+
+/* 3. Page heading */
+.page-heading{margin-bottom:24px;gap:16px;align-items:flex-end}
+.page-heading h1{font-size:30px}
+
+/* 4. Panels and cards: one radius, one hairline, no glow */
+.panel,.card,.workflow-card,.dash-card,.stat-tile,.kpi,.kpi-card,.filters-panel,.menu-sales .panel{background:var(--u-card);border:1px solid var(--u-line);border-radius:var(--u-r-card);box-shadow:none;background-image:none}
+.panel{padding:24px}
+.hero,.daily-net-headline,.sidebar-note,.salary-payment-summary>div,.daily-sales-totals>div{background-image:none}
+.hero{background:var(--u-card);border:1px solid var(--u-line);border-radius:var(--u-r-card)}
+.daily-net-headline{background:var(--u-lime-soft);border:1px solid rgba(74,99,24,.14);border-radius:var(--u-r-card)}
+.daily-net-headline strong{letter-spacing:-.01em;color:var(--u-text)}
+.salary-payment-summary>div,.daily-sales-totals>div,.mini-stat,.calendar-layout .mini-stat{background:var(--u-raised);border:0;border-radius:12px;color:var(--u-text-2)}
+.salary-payment-summary strong{color:var(--u-text)}
+
+/* 5. Buttons and controls: control radius, lime only for primary */
+.btn{border-radius:var(--u-r-ctl);font-size:14px;font-weight:500;letter-spacing:0;background:var(--u-lime);color:var(--u-lime-ink);border:1px solid rgba(31,42,13,.12);box-shadow:none;transition:background-color .15s var(--u-ease),border-color .15s var(--u-ease),color .15s var(--u-ease),transform .12s var(--u-ease)}
+.btn:hover{background:#cdea5a;color:var(--u-lime-ink)}
+.btn:active{transform:scale(.98)}
+.btn.secondary,.filters>.text-link{background:var(--u-card);color:var(--u-text);border-color:var(--u-line-strong)}
+.btn.secondary:hover,.filters>.text-link:hover{background:var(--u-raised);color:var(--u-text);border-color:var(--u-line-strong)}
+.btn.danger{background:#fdf1f0;color:var(--u-neg);border-color:rgba(194,54,47,.18)}
+.btn.danger:hover{background:#fae4e2}
+.btn.small{border-radius:8px;font-size:13px}
+.text-link{color:var(--u-olive);font-weight:500;font-size:13px}
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]),select,textarea{border:1px solid var(--u-line-strong);border-radius:var(--u-r-ctl);background:var(--u-card);color:var(--u-text);font-size:14px;font-weight:400;box-shadow:none}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--u-olive);outline-offset:1px;border-color:transparent}
+label,.field label{font-weight:500;color:var(--u-text-2)}
+input[type=checkbox],input[type=radio]{accent-color:var(--u-olive)}
+.btn:focus-visible,.sidebar a:focus-visible,a:focus-visible,button:focus-visible{outline:2px solid var(--u-olive);outline-offset:2px}
+
+/* Tabs and segmented links read as a quiet bar, not a row of pills */
+.hpp-nav{gap:4px!important;padding:4px;background:var(--u-sunk);border-radius:12px;flex-wrap:wrap}
+.hpp-nav>.btn,.hpp-nav>a{flex:0 0 auto!important;min-height:36px;padding:6px 12px;background:transparent;border:0;border-radius:8px;color:var(--u-text-2);font-size:13px}
+.hpp-nav>.btn:hover,.hpp-nav>a:hover{background:rgba(255,255,255,.6);color:var(--u-text)}
+.hpp-nav>.active,.hpp-nav>[aria-current]{background:var(--u-card)!important;color:var(--u-text)!important;box-shadow:0 0 0 1px var(--u-line),0 1px 2px rgba(0,0,0,.04)}
+
+/* 6. Tables */
+.table-wrap table{border-collapse:separate;border-spacing:0}
+.table-wrap th{border-bottom:1px solid var(--u-line);padding:10px 12px}
+.table-wrap td{border-bottom:1px solid var(--u-line);padding:12px;color:var(--u-text-2);font-size:13px}
+.table-wrap td strong{color:var(--u-text);font-weight:500}
+.table-wrap tbody tr:hover td{background:#fafaf8}
+.table-wrap td.number,.table-wrap th.number{text-align:right}
+.table-note{color:var(--u-text-3);font-size:12px}
+
+/* Status: small quiet tag, no glow */
+.pill,.badge,.tag{border-radius:var(--u-r-tag);font-size:12px;font-weight:500;letter-spacing:0;text-transform:none;padding:2px 8px;background:var(--u-raised);color:var(--u-text-2);border:0;box-shadow:none}
+.pill:not(.bad):not(.warn):not(.warning){background:#eaf3dc;color:#35501a}
+.pill.bad{background:#fbe9e7;color:var(--u-neg)}
+.info-banner{background:var(--u-raised);border:0;border-radius:12px;color:var(--u-text-2);font-size:13px}
+
+/* 7. Dashboard: one bright element, quiet metrics */
+.dash h2{letter-spacing:0;font-weight:600}
+.dash-greeting p{color:var(--u-text-3);font-size:13px}
+.dash-greeting h1{letter-spacing:-.01em;font-weight:600}
+.dash-avatar{background:var(--u-raised);color:var(--u-text-2);font-weight:500}
+.dash-branch{background:var(--u-card);border:1px solid var(--u-line);border-radius:var(--u-r-ctl);box-shadow:none;font-weight:500;color:var(--u-text)}
+.dash-card,.dash-hero{border-radius:var(--u-r-card);box-shadow:none}
+.dash-hero{background:var(--u-lime);background-image:none;border:1px solid rgba(31,42,13,.08);color:var(--u-lime-ink)}
+.dash-hero-date{font-weight:500}
+.dash-hero-value{font-weight:500;letter-spacing:-.02em}
+.dash-hero .dash-hero-caption{color:#3a4a1c;font-size:12px}
+.dash-hero-icon{background:rgba(255,255,255,.55)}
+.dash-hero-ring{background:conic-gradient(var(--u-lime-ink) clamp(0%,var(--share,0%),100%),rgba(255,255,255,.55) 0)}
+.dash-hero-ring strong{font-weight:500;letter-spacing:0}
+.dash-hero-ring span{font-weight:500;font-size:11px}
+.dash-icon,.dash-icon--peach,.dash-icon--mint{background:transparent;color:var(--u-text-3)}
+.dash-metric h2{font-size:14px;font-weight:500;color:var(--u-text-2)}
+.dash-metric>strong,.dash-trend-total strong,.dash-split strong,.dash-kpis strong,.stat-amount,.kpi-value{font-weight:500;letter-spacing:-.01em}
+.dash-label{color:var(--u-text-3);font-weight:400;font-size:12px}
+.dash-week button,.dash-week-nav button{border-radius:var(--u-r-ctl)}
+
+/* Receipt signature: money columns, IDs and meta set in mono like a kasir slip */
+.table-wrap td.number,.table-wrap td.number strong,.version,.dash-channel-row strong,.receipt .number{font-family:var(--u-mono);font-size:13px;font-weight:400;letter-spacing:0}
+.table-wrap td.number strong,.table-wrap td.sale-net-cell{font-weight:500;color:var(--u-text)}
+
+/* Menu analysis keeps its palette, aligned to the shared tokens */
+.menu-sales{--ms-ink:var(--u-text);--ms-muted:var(--u-text-2);--ms-border:var(--u-line-strong);--ms-soft:var(--u-raised);--ms-accent:var(--u-olive);--ms-accent-soft:var(--u-lime);--ms-grid:#ececea}
+.ms-chip{border-radius:var(--u-r-ctl)!important;font-weight:500}
+
+/* 8. Attendance */
+.erp-attendance{--att-ink:var(--u-text);--att-muted:var(--u-text-2);--att-border:var(--u-line);--att-soft:var(--u-raised);--att-lime:var(--u-lime);background:var(--u-bg)}
+.att-heading h1{letter-spacing:-.01em;font-weight:600}
+.att-card-head h2,.att-empty h2{letter-spacing:0;font-weight:600}
+.att-card{border-radius:var(--u-r-card)}
+.att-filter-form label,.att-entry label{font-weight:500;color:var(--u-text-2)}
+.calendar td{border-radius:10px}
+.attendance-filters .filters select,.attendance-filters .filters input{font-size:14px;font-weight:400}
+
+/* Dialog and toast */
+#action-confirm-dialog{border-radius:var(--u-r-card);box-shadow:0 8px 24px rgba(0,0,0,.08);color:var(--u-text)}
+#action-confirm-dialog::backdrop{background:rgba(28,29,26,.4)}
+.toast{border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.06)}
+
+/* 9. Motion: one curve, no looping */
+@media (prefers-reduced-motion:no-preference){
+  .main-content{animation:u-rise .36s var(--u-ease) both}
+  @keyframes u-rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+}
+
+/* Mobile */
+@media (max-width:720px){
+  h1,.page-heading h1{font-size:24px}
+  .panel{padding:16px}
+  .page-heading{margin-bottom:16px}
+  .dash-card,.dash-hero{border-radius:14px}
+}
+
+/* Login and portal entry */
+.entry-page{background:var(--u-bg);font-family:var(--u-sans)}
+.entry-intro{background:var(--u-lime);background-image:none;border:1px solid rgba(31,42,13,.08);border-radius:var(--u-r-card)}
+.entry-card{border-radius:var(--u-r-card);box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.entry-intro h1{letter-spacing:-.02em;font-weight:600}
+.entry-card h2{letter-spacing:-.01em;font-weight:600}
+.entry-roles{border-radius:12px;background:var(--u-sunk)}
+.entry-roles a{border-radius:8px;font-weight:500}
+.entry-field input{border-radius:var(--u-r-ctl);background:var(--u-card)}
+.entry-submit{border-radius:var(--u-r-ctl);font-weight:500}
