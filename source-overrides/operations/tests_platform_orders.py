@@ -133,6 +133,51 @@ class PlatformOrderImportTests(TestCase):
         self.assertEqual(Sale._base_manager.count(), 2)
         self.assertEqual(PlatformOrder._base_manager.filter(branch=self.kepanjen).count(), 2)
 
+    def test_api_requires_token_and_imports_all_branches(self):
+        import os
+        from unittest import mock
+        from .models import BusinessSettings
+        url = reverse('api_import_platform_orders')
+        self.client.logout()
+        token = 'x' * 32
+        with mock.patch.dict(os.environ, {'ERP_IMPORT_TOKEN': token}):
+            self.assertEqual(self.client.post(url, self.raw, content_type='application/octet-stream').status_code, 403)
+            auth = {'HTTP_AUTHORIZATION': f'Bearer {token}'}
+            response = self.client.post(url, self.raw, content_type='application/octet-stream', **auth)
+            self.assertEqual(response.status_code, 400)  # HPP % not set yet
+            BusinessSettings.objects.update_or_create(pk=1, defaults={'import_hpp_rate': Decimal('35')})
+            response = self.client.post(url, {'file': SimpleUploadedFile('pesanan.xlsx', self.raw)}, **auth)
+            self.assertEqual(response.status_code, 200, response.content)
+            self.assertEqual(response.json()['net_revenue'], '66839')
+            self.assertEqual(Sale._base_manager.count(), 2)
+            response = self.client.post(url, self.raw, content_type='application/octet-stream', **auth)
+            self.assertIn('Tidak ada pesanan baru', response.json()['message'])
+        self.assertEqual(self.client.post(url, self.raw, content_type='application/octet-stream',
+                                          HTTP_AUTHORIZATION=f'Bearer {token}').status_code, 403)
+
+    def test_pending_import_from_environment(self):
+        import base64
+        import os
+        from unittest import mock
+        env = {'ERP_PENDING_IMPORT_B64': base64.b64encode(self.raw).decode(), 'ERP_PENDING_IMPORT_HPP_RATE': '30'}
+        with mock.patch.dict(os.environ, env):
+            out = io.StringIO()
+            call_command('import_pending_platform_orders', stdout=out)
+            self.assertIn('3 pesanan, pendapatan bersih Rp66.839', out.getvalue())
+            call_command('import_pending_platform_orders', stdout=io.StringIO())
+        self.assertEqual(Sale._base_manager.count(), 2)
+        self.assertEqual(Sale._base_manager.get(branch=self.kepanjen).cost, Decimal('7326'))
+
+    def test_reimport_after_void(self):
+        call_command('import_platform_orders', self._path(), hpp_rate=Decimal('0'), stdout=io.StringIO())
+        Sale._base_manager.filter(branch=self.kepanjen).update(status='void')
+        out = io.StringIO()
+        call_command('import_platform_orders', self._path(), hpp_rate=Decimal('40'), stdout=out)
+        self.assertIn('1 pesanan selesai', out.getvalue())
+        sale = Sale._base_manager.get(branch=self.kepanjen, status='posted')
+        self.assertEqual(sale.cost, Decimal('9768'))
+        self.assertEqual(PlatformOrder._base_manager.get(order_id='2001').sale, sale)
+
     def _path(self):
         import tempfile
         handle = tempfile.NamedTemporaryFile(suffix='.xlsx', delete=False)

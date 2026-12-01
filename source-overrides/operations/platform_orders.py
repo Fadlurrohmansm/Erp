@@ -196,8 +196,10 @@ def branch_draft(parsed, branch, mapping):
                      'dicatat sebagai Biaya lain agar pendapatan bersih sama dengan kolom Earnings.'.replace(',', '.'))
     if not groups and not cancelled:
         raise ValidationError('Tidak ada pesanan baru yang bisa diimpor.')
-    ids = ','.join(sorted(o['order_id'] for o in fresh))
-    fingerprint = hashlib.sha256(f"{parsed['fingerprint']}:{branch.pk}:{ids}".encode()).hexdigest()
+    # Order IDs, not the file hash, prevent double counting; a unique fingerprint lets the
+    # same file be imported again after its recap was voided (e.g. to correct HPP).
+    import uuid
+    fingerprint = hashlib.sha256(f"{parsed['fingerprint']}:{branch.pk}:{uuid.uuid4()}".encode()).hexdigest()
     outlets = sorted({o['store_name'] for o in mine})
     return dict(
         fingerprint=fingerprint, channel=CHANNEL, outlet=', '.join(outlets), skipped=len(cancelled), notes=notes,
@@ -224,3 +226,52 @@ def save_orders(draft, sales, batch):
             **{k: Decimal(o[k]) for k in ('subtotal', 'voucher_amount', 'commission_amount', 'other_fees', 'net_revenue')},
         )
         PlatformOrder._base_manager.update_or_create(channel_name=CHANNEL, order_id=o['order_id'], defaults=values)
+
+
+def import_all_branches(parsed, filename, user, hpp_rate, overrides=None, dry_run=False):
+    """Import every store in the file into its branch. Returns a summary; raises ValidationError on a blocker."""
+    from django.db import transaction
+    from tenancy.scope import current_branch
+    from .csv_import import commit_import
+    from .services import money
+
+    mapping = resolve_branches(parsed['stores'], overrides)
+    missing = [f'{sid} ({parsed["stores"][sid]})' for sid, b in mapping.items() if b is None]
+    if missing:
+        raise ValidationError('Toko tanpa cabang: ' + ', '.join(missing) + '. Samakan nama cabang dengan nama toko.')
+    if hpp_rate is None and not dry_run:
+        raise ValidationError('Persentase HPP impor belum diatur di Pengaturan usaha.')
+    lines, count, net = [], 0, Decimal(0)
+    for branch in sorted(set(mapping.values()), key=lambda b: b.name):
+        token = current_branch.set(branch.pk)
+        try:
+            try:
+                draft = branch_draft(parsed, branch, mapping)
+            except ValidationError as exc:
+                lines.append(f'[{branch.name}] dilewati: {"; ".join(exc.messages)}')
+                continue
+            for row in draft['rows']:
+                lines.append(f"[{branch.name}] {row['date']} {row['channel']}: {row['order_count']} pesanan, "
+                             f"omzet {rupiah(row['subtotal'])}, bersih {rupiah(row['net_revenue'])}")
+                count += row['order_count']
+                net += Decimal(row['net_revenue'])
+            if draft['skipped']:
+                lines.append(f'[{branch.name}] {draft["skipped"]} pesanan batal dicatat tanpa pendapatan.')
+            lines += [f'[{branch.name}] {n}' for n in draft['notes'] if n not in draft['store_notes']]
+            if dry_run:
+                continue
+            draft['filename'] = filename[:255]
+            draft['hpp_rate'] = str(hpp_rate)
+            costs = [money(Decimal(r['subtotal']) * hpp_rate / 100) for r in draft['rows']]
+            try:
+                with transaction.atomic():
+                    commit_import(draft, costs, user, estimated=bool(hpp_rate))
+            except ValidationError as exc:
+                raise ValidationError(f'[{branch.name}] ' + '; '.join(exc.messages))
+        finally:
+            current_branch.reset(token)
+    return dict(lines=lines, order_count=count, net_revenue=net)
+
+
+def rupiah(value):
+    return f'Rp{Decimal(value):,.0f}'.replace(',', '.')
