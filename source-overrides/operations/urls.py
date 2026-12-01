@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views, hpp_views, menu_sales
+from . import views, hpp_views, menu_sales, platform_api
 
 urlpatterns = [
     path('hpp/', hpp_views.dashboard, name='hpp_dashboard'),
@@ -27,6 +27,7 @@ urlpatterns = [
     path('inventory/count/',views.stock_entry,{'kind':'count'},name='stock_count'),
     path('inventory/history/',views.movements,name='stock_movements'),
     path('sales/import/',views.sale_import,name='sale_import'),
+    path('api/impor-pesanan/',platform_api.import_platform_orders,name='api_import_platform_orders'),
     path('sales/',views.sale_list,name='sale_list'),
     path('sales/menu-analysis/', menu_sales.menu_sales, name='menu_sales'),
     path('sales/add/',views.sale_create,name='sale_create'),
