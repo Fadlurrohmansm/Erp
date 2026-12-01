@@ -238,7 +238,9 @@ def import_all_branches(parsed, filename, user, hpp_rate, overrides=None, dry_ru
     mapping = resolve_branches(parsed['stores'], overrides)
     missing = [f'{sid} ({parsed["stores"][sid]})' for sid, b in mapping.items() if b is None]
     if missing:
-        raise ValidationError('Toko tanpa cabang: ' + ', '.join(missing) + '. Samakan nama cabang dengan nama toko.')
+        names = ', '.join(Branch.objects.values_list('name', flat=True))
+        raise ValidationError('Toko tanpa cabang: ' + ', '.join(missing) + '. Samakan nama cabang dengan nama toko. '
+                              f'Cabang yang ada: {names}.')
     if hpp_rate is None and not dry_run:
         raise ValidationError('Persentase HPP impor belum diatur di Pengaturan usaha.')
     lines, count, net = [], 0, Decimal(0)
