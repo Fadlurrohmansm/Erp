@@ -150,6 +150,7 @@ def commit_import(draft, costs, user, estimated=False):
     if CSVImport.objects.filter(fingerprint=draft['fingerprint']).exists():
         raise ValidationError('File ini sudah pernah diimpor. Periksa riwayat penjualan; jangan mengimpor ulang.')
     batch = CSVImport.objects.create(fingerprint=draft['fingerprint'], filename=draft['filename'], channel=draft['channel'], created_by=user)
+    sales = []
     for row, cost in zip(draft['rows'], costs, strict=True):
         channel, _ = Channel.objects.get_or_create(name=row['channel'])
         data = {k: Decimal(row[k]) for k in ['subtotal', 'voucher_amount', 'commission_amount', 'other_fees']}
@@ -160,10 +161,20 @@ def commit_import(draft, costs, user, estimated=False):
             sale.notes = sale.notes[:190] + f" · Estimasi HPP {draft.get('hpp_rate')}% bruto"
             sale.save(update_fields=['cost_estimated', 'notes'])
         batch.sales.add(sale)
+        sales.append(sale)
+    from .platform_orders import save_orders
+    save_orders(draft, sales, batch)
     return batch
 
 
 def parse_delivery_file(raw):
+    from . import platform_orders
+    if platform_orders.is_platform_xlsx(raw):
+        from tenancy.models import Branch
+        from tenancy.scope import default_branch
+        branch = Branch.objects.get(pk=default_branch())
+        parsed = platform_orders.parse_platform_xlsx(raw)
+        return platform_orders.branch_draft(parsed, branch, platform_orders.resolve_branches(parsed['stores']))
     return parse_grab_pdf(raw) if raw.startswith(b'%PDF-') else parse_csv(raw)
 
 
@@ -191,6 +202,7 @@ def preview_delivery_batch(uploads):
         files.append({
             'filename': filename, 'fingerprint': fingerprint, 'channel': draft['channel'],
             'outlet': draft.get('outlet'), 'row_count': len(draft['rows']),
+            'notes': draft.get('notes', []), 'cancelled_orders': draft.get('cancelled_orders', []),
         })
         skipped += draft['skipped']
 
