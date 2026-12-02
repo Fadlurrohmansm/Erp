@@ -1,0 +1,173 @@
+import json
+from decimal import Decimal
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from tenancy.models import Branch
+from tenancy.scope import current_branch
+
+from .models import Channel, Expense, MenuCategory, POSProductAlias, PosDevice, PosEvent, Product, Sale
+from .pos_api import hash_token, new_token, ulid_to_uuid
+
+SALE_ID = '01JEXABCDEFGHJKMNPQRSTVWXY'
+CASH_ID = '01JEXABCDEFGHJKMNPQRSTVWX0'
+
+
+class PosApiTests(TestCase):
+    def setUp(self):
+        self.owner = get_user_model().objects.create_superuser('owner', 'o@example.com', 'testing')
+        self.branch = Branch.objects.get()
+        self.branch.name = 'Sigura-gura'
+        self.branch.save()
+        self.ctx = current_branch.set(self.branch.pk)
+        self.offline, _ = Channel.objects.get_or_create(name='Offline')
+        self.paket = MenuCategory.objects.create(name='Paket Seblak')
+        self.cinta = Product.objects.create(name='Seblak Cinta', price=14000, category=self.paket)
+        self.teh = Product.objects.create(name='Es Teh', price=5000)
+        self.telor = Product.objects.create(name='Telor', price=3000, sales_kind='addon')
+        self.level = Product.objects.create(name='Level 4', price=2000, sales_kind='addon')
+        self.token, digest, hint = new_token()
+        self.device = PosDevice.objects.create(branch=self.branch, code='SS1', token_hash=digest, token_hint=hint,
+                                               created_by=self.owner)
+        today = timezone.localdate()
+        self.when = f'{today.isoformat()}T20:20:26+07:00'
+
+    def tearDown(self):
+        current_branch.reset(self.ctx)
+
+    def auth(self, token=None):
+        return {'HTTP_AUTHORIZATION': f'Bearer {token or self.token}'}
+
+    def post_event(self, kind, payload, key=None, token=None):
+        return self.client.post(
+            reverse('api_pos_events'),
+            data=json.dumps({'deviceCode': 'SS1', 'type': kind, 'occurredAt': self.when, 'payload': payload}),
+            content_type='application/json',
+            HTTP_IDEMPOTENCY_KEY=key or f'{kind}:{payload.get("id")}',
+            **self.auth(token),
+        )
+
+    def sale_payload(self, **over):
+        payload = {
+            'id': SALE_ID, 'invoiceNo': 'SS1-261202-0042', 'createdAt': self.when, 'orderType': 'dine_in',
+            'orderLabel': 'Budi',
+            'lines': [{
+                'productId': 'seblak-cinta', 'productName': 'Seblak Cinta', 'unitPrice': 14000, 'qty': 2,
+                'note': 'Kuah dikit', 'lineTotal': 38000,
+                'modifiers': [
+                    {'group': 'Level Pedas', 'optionId': 'lvl-4', 'name': 'Level 4 · Sangat pedas', 'price': 2000, 'qty': 1},
+                    {'group': 'Extra Gratis', 'optionId': 'x-mie', 'name': 'Mie', 'price': 0, 'qty': 1},
+                    {'group': 'Topping', 'optionId': 't-telor', 'name': 'Telor', 'price': 3000, 'qty': 1},
+                ],
+            }],
+            'subtotal': 38000, 'total': 38000,
+            'payments': [{'method': 'cash', 'amount': 20000, 'tendered': 20000, 'change': 0},
+                         {'method': 'qris', 'amount': 18000}],
+        }
+        payload.update(over)
+        return payload
+
+    def test_auth_cors_and_ping(self):
+        self.assertEqual(self.client.get(reverse('api_pos_ping')).status_code, 401)
+        self.assertEqual(self.client.get(reverse('api_pos_ping'), **self.auth('x' * 40)).status_code, 401)
+        pre = self.client.options(reverse('api_pos_events'))
+        self.assertEqual(pre.status_code, 204)
+        self.assertIn('Idempotency-Key', pre['Access-Control-Allow-Headers'])
+        res = self.client.get(reverse('api_pos_ping'), **self.auth())
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()['branch'], 'Sigura-gura')
+        self.assertEqual(res['Access-Control-Allow-Origin'], '*')
+        self.device.refresh_from_db()
+        self.assertIsNotNone(self.device.last_seen_at)
+        self.device.active = False
+        self.device.save()
+        self.assertEqual(self.client.get(reverse('api_pos_ping'), **self.auth()).status_code, 401)
+
+    def test_catalog_lists_main_menu_only(self):
+        body = self.client.get(reverse('api_pos_catalog'), **self.auth()).json()
+        names = [p['name'] for p in body['products']]
+        self.assertEqual(sorted(names), ['Es Teh', 'Seblak Cinta'])
+        cinta = next(p for p in body['products'] if p['name'] == 'Seblak Cinta')
+        self.assertEqual(cinta, {**cinta, 'id': f'p{self.cinta.pk}', 'categoryId': f'c{self.paket.pk}', 'price': 14000})
+        self.assertIn({'id': 'c0', 'name': 'Lainnya', 'sort': 1, 'active': True}, body['categories'])
+
+    def test_sale_posts_items_addons_payments_and_is_idempotent(self):
+        res = self.post_event('sale.created', self.sale_payload())
+        self.assertEqual(res.status_code, 201, res.content)
+        sale = Sale.objects.get(token=ulid_to_uuid(SALE_ID))
+        self.assertEqual(sale.channel_name, 'Offline')
+        self.assertEqual(sale.subtotal, Decimal('38000'))
+        self.assertEqual((sale.manual_cash, sale.manual_qris, sale.manual_portions), (Decimal('20000'), Decimal('18000'), 2))
+        self.assertIn('SS1-261202-0042', sale.notes)
+        items = sorted((i.product_name, i.quantity, int(i.unit_price)) for i in sale.items.all())
+        self.assertEqual(items, [('Level 4', 2, 2000), ('Seblak Cinta', 2, 14000), ('Telor', 2, 3000)])
+        again = self.post_event('sale.created', self.sale_payload())
+        self.assertEqual(again.status_code, 409)
+        self.assertEqual(Sale.objects.count(), 1)
+        self.assertEqual(PosEvent.objects.get().status, 'done')
+
+    def test_unknown_menu_is_rejected_then_accepted_after_an_alias(self):
+        payload = self.sale_payload(lines=[{'productId': 'x', 'productName': 'Seblak Rindu', 'unitPrice': 12000,
+                                            'qty': 1, 'modifiers': [], 'lineTotal': 12000}],
+                                    total=12000, payments=[{'method': 'qris', 'amount': 12000}])
+        res = self.post_event('sale.created', payload)
+        self.assertEqual(res.status_code, 422)
+        self.assertIn('Seblak Rindu', res.json()['message'])
+        self.assertEqual(PosEvent.objects.get().status, 'rejected')
+        POSProductAlias.objects.create(name='Seblak Rindu', product=self.cinta)
+        res = self.post_event('sale.created', payload)
+        self.assertEqual(res.status_code, 201, res.content)
+        self.assertEqual(PosEvent.objects.get().status, 'done')
+        self.assertEqual(Sale.objects.get().payment_method, 'qris')
+
+    def test_topping_without_addon_product_is_folded_into_the_price(self):
+        self.telor.active = False
+        self.telor.save()
+        res = self.post_event('sale.created', self.sale_payload())
+        self.assertEqual(res.status_code, 201, res.content)
+        sale = Sale.objects.get()
+        self.assertEqual(sale.subtotal, Decimal('38000'))
+        self.assertIn('Telor', sale.notes)
+        self.assertEqual(sale.items.get(product=self.cinta).unit_price, Decimal('17000'))
+
+    def test_void_reverses_and_needs_the_sale_first(self):
+        early = self.post_event('sale.voided', {'id': SALE_ID, 'invoiceNo': 'x', 'reason': 'Salah input'})
+        self.assertEqual(early.status_code, 422)
+        self.post_event('sale.created', self.sale_payload())
+        res = self.post_event('sale.voided', {'id': SALE_ID, 'invoiceNo': 'x', 'reason': 'Salah input'})
+        self.assertEqual(res.status_code, 201, res.content)
+        sale = Sale.objects.get()
+        self.assertEqual(sale.status, 'void')
+        self.assertEqual(sale.void_reason, 'POS: Salah input')
+
+    def test_cash_out_gas_becomes_an_expense_shopping_stays_a_log(self):
+        gas = {'id': CASH_ID, 'type': 'out', 'amount': 25000, 'reason': 'Beli gas', 'note': '1 tabung',
+               'occurredAt': self.when}
+        self.assertEqual(self.post_event('cash.movement', gas).status_code, 201)
+        expense = Expense.objects.get()
+        self.assertEqual((expense.category, int(expense.amount)), ('utilities', 25000))
+        shop = {**gas, 'id': SALE_ID, 'reason': 'Belanja bahan'}
+        res = self.post_event('cash.movement', shop)
+        self.assertEqual(res.status_code, 201)
+        self.assertEqual(Expense.objects.count(), 1)
+        self.assertEqual(self.post_event('shift.closed', {'id': 's1'}, key='shift.closed:s1').status_code, 201)
+
+    def test_day_with_a_recap_refuses_itemised_pos_sales(self):
+        Sale.objects.create(date=timezone.localdate(), channel=self.offline, channel_name='Offline', is_recap=True,
+                            subtotal=100000, net_revenue=100000, created_by=self.owner)
+        res = self.post_event('sale.created', self.sale_payload())
+        self.assertEqual(res.status_code, 422)
+        self.assertIn('rekap harian', res.json()['message'])
+
+    def test_owner_creates_a_device_token_shown_once(self):
+        self.client.force_login(self.owner)
+        res = self.client.post(reverse('pos_device_create'), {'code': 'ss2', 'name': 'HP 2'}, follow=True)
+        token = res.context['pos_new_token']['token']
+        device = PosDevice.objects.get(code='SS2')
+        self.assertEqual(device.token_hash, hash_token(token))
+        self.assertContains(res, token)
+        self.assertNotContains(self.client.get(reverse('business_settings')), token)
+        self.assertEqual(self.client.get(reverse('api_pos_ping'), **self.auth(token)).status_code, 200)

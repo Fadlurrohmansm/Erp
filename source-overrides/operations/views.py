@@ -356,7 +356,54 @@ def business_settings(request):
         with transaction.atomic():form.save();channels.save()
         messages.success(request,'Pengaturan usaha dan kanal diperbarui.')
         return redirect('business_settings')
-    return render(request,'operations/settings.html',{'form':form,'channels':channels})
+    from .models import PosDevice, PosEvent
+    pos = {}
+    if request.user.is_superuser:
+        devices = PosDevice.objects.filter(branch=request.branch)
+        pos = {
+            'pos_devices': devices,
+            'pos_new_token': request.session.pop('pos_new_token', None),
+            'pos_rejected': PosEvent.objects.filter(device__in=devices, status='rejected').select_related('device')[:10],
+        }
+    return render(request,'operations/settings.html',{'form':form,'channels':channels,**pos})
+
+
+@login_required
+@require_POST
+def pos_device_create(request):
+    """Owner creates a token for one POS phone; the token is shown once, only its hash is kept."""
+    from .models import PosDevice
+    from .pos_api import new_token
+    if not request.user.is_superuser:
+        return HttpResponseForbidden('Hanya pemilik akun superuser yang bisa menambah perangkat POS.')
+    code = ''.join(ch for ch in request.POST.get('code', '').upper() if ch.isalnum())[:12]
+    if not code:
+        messages.error(request, 'Isi kode perangkat, misalnya SS1.')
+        return redirect('business_settings')
+    token, digest, hint = new_token()
+    device = PosDevice.objects.filter(branch=request.branch, code=code).first()
+    if device:
+        device.token_hash, device.token_hint, device.active = digest, hint, True
+        device.save(update_fields=['token_hash', 'token_hint', 'active'])
+    else:
+        device = PosDevice.objects.create(branch=request.branch, code=code, name=request.POST.get('name', '')[:60],
+                                          token_hash=digest, token_hint=hint, created_by=request.user)
+    request.session['pos_new_token'] = {'code': device.code, 'token': token}
+    messages.success(request, f'Token perangkat {device.code} dibuat. Salin sekarang; token tidak bisa dilihat lagi.')
+    return redirect('business_settings')
+
+
+@login_required
+@require_POST
+def pos_device_toggle(request, pk):
+    from .models import PosDevice
+    if not request.user.is_superuser:
+        return HttpResponseForbidden('Hanya pemilik akun superuser yang bisa mengubah perangkat POS.')
+    device = get_object_or_404(PosDevice, pk=pk, branch=request.branch)
+    device.active = not device.active
+    device.save(update_fields=['active'])
+    messages.success(request, f'Perangkat {device.code} {"diaktifkan" if device.active else "dinonaktifkan"}.')
+    return redirect('business_settings')
 
 
 @login_required

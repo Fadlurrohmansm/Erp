@@ -1,0 +1,317 @@
+"""API for the Sayank POS phones (offline-first; they queue events and send them in order).
+
+    GET  /api/pos/ping
+    GET  /api/pos/catalog
+    POST /api/pos/events      header Idempotency-Key; repeats answer 409 = already recorded
+
+Auth: ``Authorization: Bearer <device token>`` created in Pengaturan usaha (only a hash is stored).
+Reply codes follow the POS contract: 2xx/409 done, 4xx + message = rejected (the POS shows it and
+the owner can fix data and resend), 5xx = POS retries later.
+"""
+import hashlib
+import json
+import os
+import secrets
+import uuid
+from datetime import datetime, timedelta
+from decimal import Decimal
+from functools import wraps
+from zoneinfo import ZoneInfo
+
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.http import HttpResponse, JsonResponse
+from django.utils import timezone
+from django.views.decorators.csrf import csrf_exempt
+
+from tenancy.scope import current_branch
+
+from .models import Channel, Expense, MenuCategory, POSProductAlias, PosDevice, PosEvent, Product, Sale
+from .services import post_sale, void_sale
+
+WIB = ZoneInfo('Asia/Jakarta')
+EVENT_TYPES = {'sale.created', 'sale.voided', 'cash.movement', 'shift.opened', 'shift.closed'}
+# Kas keluar that is a real operating expense. Ingredient shopping stays a POS cash log, because stock
+# purchases have their own flow in the ERP and posting both would double the cost.
+EXPENSE_REASONS = {'beli gas': 'utilities'}
+CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
+
+
+# ---------- helpers ----------
+
+def hash_token(token):
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def new_token():
+    """Returns (token shown once to the owner, hash to store, last 4 characters as a hint)."""
+    token = secrets.token_urlsafe(32)
+    return token, hash_token(token), token[-4:]
+
+
+def ulid_to_uuid(value):
+    """POS ids are ULIDs (26 Crockford base32 chars = 128 bits); the ERP stores them as UUID tokens."""
+    text = str(value or '').strip().upper()
+    if len(text) != 26 or any(ch not in CROCKFORD for ch in text):
+        raise ValidationError('ID transaksi POS tidak valid.')
+    number = 0
+    for ch in text:
+        number = number * 32 + CROCKFORD.index(ch)
+    return uuid.UUID(int=number)
+
+
+def rupiah_int(value):
+    try:
+        number = Decimal(str(value))
+    except Exception:
+        raise ValidationError('Nominal tidak valid.')
+    if number < 0 or number != number.to_integral_value():
+        raise ValidationError('Nominal harus rupiah bulat dan tidak negatif.')
+    return number
+
+
+def local_date(iso):
+    try:
+        moment = datetime.fromisoformat(str(iso).replace('Z', '+00:00'))
+    except ValueError:
+        raise ValidationError('Waktu transaksi tidak valid.')
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=WIB)
+    return moment.astimezone(WIB).date(), moment
+
+
+def cors(response):
+    allowed = [o.strip() for o in os.environ.get('ERP_POS_ORIGINS', '').split(',') if o.strip()]
+    response['Access-Control-Allow-Origin'] = allowed[0] if len(allowed) == 1 else '*'
+    response['Access-Control-Allow-Headers'] = 'Authorization, Content-Type, Idempotency-Key, X-Device-Code, Accept'
+    response['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS'
+    response['Access-Control-Max-Age'] = '86400'
+    response['Vary'] = 'Origin'
+    return response
+
+
+def reply(status=200, **body):
+    return cors(JsonResponse(body, status=status, json_dumps_params={'ensure_ascii': False}))
+
+
+def pos_endpoint(*methods):
+    """CORS preflight, device auth, and the device's branch as the active branch scope."""
+    def decorator(view):
+        @csrf_exempt
+        @wraps(view)
+        def wrapped(request, *args, **kwargs):
+            if request.method == 'OPTIONS':
+                return cors(HttpResponse(status=204))
+            if request.method not in methods:
+                return reply(405, ok=False, message='Metode tidak didukung.')
+            given = request.headers.get('Authorization', '').removeprefix('Bearer ').strip()
+            device = (PosDevice.objects.select_related('branch', 'created_by')
+                      .filter(token_hash=hash_token(given), active=True).first()) if len(given) >= 24 else None
+            if device is None:
+                return reply(401, ok=False, message='Token perangkat tidak valid atau sudah dinonaktifkan.')
+            now = timezone.now()
+            if device.last_seen_at is None or now - device.last_seen_at > timedelta(minutes=1):
+                PosDevice.objects.filter(pk=device.pk).update(last_seen_at=now)
+            token = current_branch.set(device.branch_id)
+            try:
+                return view(request, device, *args, **kwargs)
+            finally:
+                current_branch.reset(token)
+        return wrapped
+    return decorator
+
+
+# ---------- ping & catalog ----------
+
+@pos_endpoint('GET')
+def ping(request, device):
+    return reply(ok=True, branch=device.branch.name, device=device.code, serverTime=timezone.localtime().isoformat())
+
+
+@pos_endpoint('GET')
+def catalog(request, device):
+    """Active main menu of the device's branch. Add-ons (toppings) are not menu tiles on the POS."""
+    products = list(Product.objects.filter(active=True).exclude(sales_kind='addon').select_related('category')
+                    .order_by('category__name', 'name'))
+    used = {p.category_id for p in products}
+    categories = [{'id': f'c{c.pk}', 'name': c.name, 'sort': i, 'active': True}
+                  for i, c in enumerate(MenuCategory.objects.filter(pk__in=used).order_by('name'))]
+    if None in used:
+        categories.append({'id': 'c0', 'name': 'Lainnya', 'sort': len(categories), 'active': True})
+    return reply(
+        serverTime=timezone.localtime().isoformat(),
+        categories=categories,
+        products=[{'id': f'p{p.pk}', 'categoryId': f'c{p.category_id or 0}', 'name': p.name,
+                   'price': int(p.price), 'sort': i, 'active': True} for i, p in enumerate(products)],
+    )
+
+
+# ---------- events ----------
+
+def find_product(product_id, name):
+    text = str(product_id or '')
+    if text.startswith('p') and text[1:].isdigit():
+        product = Product.objects.filter(pk=int(text[1:])).first()
+        if product:
+            return product
+    alias = POSProductAlias.objects.select_related('product').filter(name__iexact=name).first()
+    if alias:
+        return alias.product
+    return Product.objects.filter(name__iexact=name, active=True).first()
+
+
+def find_addon(name):
+    """Topping / level surcharge → an ERP add-on product, matched by name or POS alias."""
+    names = [name]
+    level = name.split(' · ')[0].strip()
+    if level != name:
+        names += [level, f'Topping {level}']
+    names.append(f'Topping {name}')
+    for candidate in names:
+        alias = POSProductAlias.objects.select_related('product').filter(name__iexact=candidate).first()
+        if alias:
+            return alias.product
+        product = (Product.objects.filter(name__iexact=candidate, active=True)
+                   .order_by(models_order_addon_first()).first())
+        if product:
+            return product
+    return None
+
+
+def models_order_addon_first():
+    from django.db.models import Case, IntegerField, Value, When
+    return Case(When(sales_kind='addon', then=Value(0)), default=Value(1), output_field=IntegerField())
+
+
+def handle_sale_created(device, payload):
+    day, _ = local_date(payload.get('createdAt'))
+    channel = Channel.objects.filter(name__iexact='offline').first()
+    if channel is None:
+        raise ValidationError('Kanal Offline belum ada di cabang ini.')
+    if Sale.objects.filter(date=day, channel=channel, is_recap=True, status='posted').exists():
+        raise ValidationError(f'Tanggal {day:%d-%m-%Y} sudah punya rekap harian POS. Batalkan rekap itu dulu '
+                              'supaya penjualan tidak terhitung dua kali.')
+    lines = payload.get('lines') or []
+    if not lines:
+        raise ValidationError('Transaksi tanpa menu.')
+    rows, folded, portions = [], [], 0
+    for line in lines:
+        qty = int(line.get('qty') or 0)
+        name = str(line.get('productName') or '').strip()
+        product = find_product(line.get('productId'), name)
+        if product is None:
+            raise ValidationError(f'Menu "{name}" belum ada di ERP cabang ini. Tambahkan menunya atau alias POS, '
+                                  'lalu kirim ulang dari HP kasir.')
+        unit_price = rupiah_int(line.get('unitPrice'))
+        addons = []
+        for mod in line.get('modifiers') or []:
+            price = rupiah_int(mod.get('price') or 0)
+            if not price:
+                continue  # free extras (mie, sayur) have no price and are not posted
+            mod_qty = int(mod.get('qty') or 1)
+            addon = find_addon(str(mod.get('name') or ''))
+            if addon is None:
+                unit_price += price * mod_qty  # keep revenue right even without an add-on product
+                folded.append(str(mod.get('name')))
+            else:
+                addons.append({'product': addon, 'quantity': mod_qty * qty, 'unit_price': price})
+        rows.append({'product': product, 'quantity': qty, 'unit_price': unit_price})
+        rows += addons
+        if product.sales_kind == 'main':
+            portions += qty
+    total = rupiah_int(payload.get('total'))
+    if sum(r['unit_price'] * r['quantity'] for r in rows) != total:
+        raise ValidationError('Total transaksi tidak cocok dengan rincian menu.')
+    payments = payload.get('payments') or []
+    cash = sum(rupiah_int(p.get('amount')) for p in payments if p.get('method') == 'cash')
+    qris = sum(rupiah_int(p.get('amount')) for p in payments if p.get('method') == 'qris')
+    if cash + qris != total:
+        raise ValidationError('Pembayaran tidak sama dengan total.')
+    notes = f"POS {payload.get('invoiceNo', '')}"
+    if payload.get('orderLabel'):
+        notes += f" · {payload['orderLabel']}"
+    if folded:
+        notes += f" · tanpa produk tambahan ERP: {', '.join(sorted(set(folded)))}"
+    sale = post_sale(header={'token': ulid_to_uuid(payload.get('id')), 'date': day, 'channel': channel,
+                             'payment_method': 'qris' if qris and not cash else 'cash', 'notes': notes[:255]},
+                     rows=rows, user=device.created_by)
+    # reports split Offline cash vs QRIS and count portions from these fields
+    Sale.objects.filter(pk=sale.pk).update(manual_cash=cash, manual_qris=qris, manual_portions=portions)
+    return {'sale': sale}, f'Penjualan {sale.number}'
+
+
+def handle_sale_voided(device, payload):
+    sale = Sale.objects.filter(token=ulid_to_uuid(payload.get('id'))).first()
+    if sale is None:
+        raise ValidationError('Penjualan ini belum tercatat di ERP. Kirim ulang penjualannya dulu, lalu pembatalannya.')
+    reason = str(payload.get('reason') or '').strip()
+    void_sale(sale, user=device.created_by, reason=f'POS: {reason}'[:255])
+    return {'sale': sale}, f'Pembatalan {sale.number}'
+
+
+def handle_cash_movement(device, payload):
+    reason = str(payload.get('reason') or '').strip()
+    category = EXPENSE_REASONS.get(reason.casefold())
+    if payload.get('type') != 'out' or category is None:
+        return {}, 'Dicatat sebagai log kas POS'
+    day, _ = local_date(payload.get('occurredAt'))
+    note = str(payload.get('note') or '').strip()
+    expense = Expense(token=ulid_to_uuid(payload.get('id')), date=day, category=category,
+                      description=(f'POS {device.code}: {reason}' + (f' · {note}' if note else ''))[:200],
+                      amount=rupiah_int(payload.get('amount')), created_by=device.created_by)
+    expense.full_clean()
+    expense.save()
+    return {'expense': expense}, f'Biaya operasional {reason}'
+
+
+def handle_log_only(device, payload):
+    return {}, 'Dicatat sebagai log POS'
+
+
+HANDLERS = {
+    'sale.created': handle_sale_created,
+    'sale.voided': handle_sale_voided,
+    'cash.movement': handle_cash_movement,
+    'shift.opened': handle_log_only,
+    'shift.closed': handle_log_only,
+}
+
+
+@pos_endpoint('POST')
+def events(request, device):
+    try:
+        body = json.loads(request.body or b'{}')
+    except ValueError:
+        return reply(400, ok=False, message='Body harus JSON.')
+    kind = body.get('type')
+    key = (request.headers.get('Idempotency-Key') or body.get('idempotencyKey') or '').strip()
+    payload = body.get('payload') if isinstance(body.get('payload'), dict) else None
+    if kind not in EVENT_TYPES or not key or payload is None:
+        return reply(400, ok=False, message='Event POS tidak lengkap.')
+    existing = PosEvent.objects.filter(idempotency_key=key).first()
+    if existing and existing.status == 'done':
+        return reply(409, ok=True, message='Sudah tercatat.', erpId=existing.sale_id or existing.expense_id)
+    try:
+        occurred = local_date(body['occurredAt'])[1] if body.get('occurredAt') else None
+    except ValidationError:
+        occurred = None
+    try:
+        with transaction.atomic():
+            links, message = HANDLERS[kind](device, payload)
+            event, _ = PosEvent.objects.update_or_create(
+                idempotency_key=key,
+                defaults={'device': device, 'type': kind, 'occurred_at': occurred, 'payload': payload,
+                          'status': 'done', 'message': message, 'sale': links.get('sale'),
+                          'expense': links.get('expense')},
+            )
+    except ValidationError as exc:
+        text = '; '.join(exc.messages)[:255]
+        PosEvent.objects.update_or_create(
+            idempotency_key=key,
+            defaults={'device': device, 'type': kind, 'occurred_at': occurred, 'payload': payload,
+                      'status': 'rejected', 'message': text},
+        )
+        return reply(422, ok=False, message=text)
+    except (TypeError, ValueError, AttributeError):
+        return reply(400, ok=False, message='Isi event POS tidak valid.')
+    return reply(201, ok=True, message=message, erpId=event.sale_id or event.expense_id or event.pk)

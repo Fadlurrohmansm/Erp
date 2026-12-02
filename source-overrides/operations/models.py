@@ -356,3 +356,45 @@ class PlatformOrder(BranchScopedModel):
 
     def __str__(self):
         return f'{self.channel_name} {self.order_id}'
+
+
+class PosDevice(models.Model):
+    """A Sayank POS phone allowed to post to /api/pos/*. Only a hash of its token is stored."""
+    branch = models.ForeignKey('tenancy.Branch', on_delete=models.PROTECT, verbose_name='Cabang')
+    code = models.CharField('Kode perangkat', max_length=12, help_text='Sama dengan kode di POS, misalnya SS1.')
+    name = models.CharField('Nama', max_length=60, blank=True)
+    token_hash = models.CharField(max_length=64, unique=True, editable=False)
+    token_hint = models.CharField(max_length=8, editable=False)
+    active = models.BooleanField('Aktif', default=True)
+    created_by = models.ForeignKey('auth.User', on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_seen_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['code']
+        constraints = [models.UniqueConstraint(fields=['branch', 'code'], name='branch_pos_device_code')]
+
+    def __str__(self):
+        return f'{self.code} ({self.branch})'
+
+
+class PosEvent(models.Model):
+    """Every event a POS sent, keyed by its idempotency key: replay protection and an audit trail."""
+    STATUS_CHOICES = [('done', 'Diproses'), ('rejected', 'Ditolak')]
+    device = models.ForeignKey(PosDevice, on_delete=models.PROTECT, related_name='events')
+    idempotency_key = models.CharField(max_length=120, unique=True)
+    type = models.CharField(max_length=30)
+    occurred_at = models.DateTimeField(null=True, blank=True)
+    payload = models.JSONField(default=dict)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES)
+    message = models.CharField(max_length=255, blank=True)
+    sale = models.ForeignKey(Sale, null=True, blank=True, on_delete=models.SET_NULL, related_name='pos_events')
+    expense = models.ForeignKey(Expense, null=True, blank=True, on_delete=models.SET_NULL, related_name='pos_events')
+    received_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-received_at', '-id']
+
+    def __str__(self):
+        return f'{self.type} {self.idempotency_key}'
