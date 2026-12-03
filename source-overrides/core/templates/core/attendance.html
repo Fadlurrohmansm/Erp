@@ -120,12 +120,12 @@
         <aside class="att-checkin-evidence" aria-label="Data dari portal karyawan">
           <div>
             <strong>Absen mandiri</strong>
-            <p>{{ log.recorded_at|date:'H:i:s' }} WIB · Akurasi perangkat ±{{ log.accuracy|floatformat:0 }} m</p>
+            <p>{{ log.recorded_at|date:'H:i:s' }} WIB · {% if log.source == 'pos' %}Sayank POS{% else %}Portal karyawan{% endif %} · {% if log.has_location %}Akurasi perangkat ±{{ log.accuracy|floatformat:0 }} m{% else %}Lokasi tidak tercatat{% endif %}</p>
             {% if log.punctuality_cutoff %}<p>Batas saat absen: {{ log.punctuality_cutoff|time:'H:i' }} WIB · {% if selected_record.punctual %}Memenuhi bonus{% else %}Tanpa bonus tepat waktu{% endif %}</p>{% else %}<p>Batas hadir belum diatur saat absen.</p>{% endif %}
           </div>
           <div class="att-checkin-actions">
             <p>Perangkat absen · {{ log.device_label|default:"Tidak tercatat" }}</p>
-            <a class="att-button att-button--quiet" href="https://www.google.com/maps/search/?api=1&amp;query={{ log.latitude|unlocalize }},{{ log.longitude|unlocalize }}" target="_blank" rel="noopener noreferrer">Buka lokasi</a>
+            {% if log.has_location %}<a class="att-button att-button--quiet" href="https://www.google.com/maps/search/?api=1&amp;query={{ log.latitude|unlocalize }},{{ log.longitude|unlocalize }}" target="_blank" rel="noopener noreferrer">Buka lokasi</a>{% endif %}
             <a class="att-button att-button--danger att-button--icon" href="{% url 'attendance_delete_check_in' log.pk %}" aria-label="Hapus absen mandiri" title="Hapus absen mandiri"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg></a>
           </div>
         </aside>

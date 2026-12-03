@@ -1,0 +1,44 @@
+{% extends 'core/base.html' %}
+{% load static %}
+{% block title %}Notifikasi absen{% endblock %}
+{% block breadcrumb %}Notifikasi absen{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <h1>Notifikasi absen</h1>
+    <p class="subtext">Absen masuk dari portal karyawan dan HP kasir Sayank POS untuk semua cabang.</p>
+  </div>
+  <a class="btn secondary" href="{% url 'attendance_list' %}">Kembali ke absensi</a>
+</div>
+{% if push_public_key %}
+<section class="panel form-panel" id="attendance-push" data-endpoint="{% url 'attendance_push_subscription' %}" data-public-key="{{ push_public_key }}">
+  {% csrf_token %}
+  <button type="button" class="btn" hidden>Aktifkan notifikasi di perangkat ini</button>
+  <p role="status" class="subtext">Memeriksa dukungan notifikasi perangkat.</p>
+</section>
+<script defer src="{% static 'core/attendance-push.js' %}"></script>
+{% else %}
+<p class="subtext">Notifikasi HP belum tersedia. Riwayat absensi tetap bisa dibuka di sini.</p>
+{% endif %}
+<section class="panel">
+  <div class="panel-head"><h2>Absen masuk terbaru</h2></div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Karyawan</th><th>Cabang</th><th>Waktu (WIB)</th><th>Perangkat</th><th>Lokasi</th></tr></thead>
+      <tbody>
+      {% for log in check_ins %}
+        <tr>
+          <td>{{ log.attendance.employee.full_name }}</td>
+          <td>{% if log.attendance.work_branch %}{{ log.attendance.work_branch }}{% else %}{{ log.attendance.branch }}{% endif %}</td>
+          <td>{{ log.recorded_at|date:"d/m/Y H:i" }}</td>
+          <td>{{ log.device_label|default:"Tidak tercatat" }}</td>
+          <td>{% if log.has_location %}<a href="{% url 'attendance_notification_location' log.pk %}" rel="noreferrer">Buka di Google Maps</a>{% else %}Tidak tercatat{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5">Belum ada absen mandiri.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

@@ -12,6 +12,7 @@ the owner can fix data and resend), 5xx = POS retries later.
 """
 import hashlib
 import json
+import re
 import os
 import secrets
 import uuid
@@ -188,7 +189,8 @@ def attendance_summary(request, device):
             not_present=Count('pk', filter=Q(status__in=('off', 'sick', 'leave'))),
             punctual=Count('pk', filter=Q(status='present', punctual=True)),
         )
-        record = Attendance._base_manager.filter(employee_id=employee.pk, date=today).first()
+        record = (Attendance._base_manager.filter(employee_id=employee.pk, date=today)
+                  .select_related('portal_check_in').first())
         items.append({
             'id': f'e{employee.pk}',
             'name': employee.full_name,
@@ -205,6 +207,7 @@ def attendance_summary(request, device):
                 'checkIn': record.check_in.strftime('%H:%M') if record.check_in else None,
                 'checkOut': record.check_out.strftime('%H:%M') if record.check_out else None,
                 'punctual': record.punctual,
+                'source': check_in_source(record),
             },
         })
     return reply(serverTime=timezone.localtime().isoformat(), date=today.isoformat(), employees=items)
@@ -234,12 +237,17 @@ def handle_attendance_checkin(device, payload):
         raise ValidationError(f'Absensi {employee.full_name} belum tersedia (karyawan tidak aktif atau belum mulai kerja).')
     record = Attendance._base_manager.filter(employee_id=employee.pk, date=day).first()
     if record and (record.check_in or hasattr(record, 'portal_check_in')):
-        return {}, f'Jam masuk {employee.full_name} sudah tercatat ({record.check_in:%H:%M})' if record.check_in             else f'Jam masuk {employee.full_name} sudah tercatat'
+        # the portal (or the owner) got there first: that check-in stays, the POS one is not used
+        source = check_in_source(record)
+        where = {'portal': ' di portal karyawan', 'pos': ' di POS'}.get(source, '')
+        return {}, (f'Jam masuk {employee.full_name} sudah tercatat{where} ({record.check_in:%H:%M})'
+                    if record.check_in else f'Jam masuk {employee.full_name} sudah tercatat{where}')
     if record and record.status not in ('present', 'late'):
         raise ValidationError(f'Status absensi {employee.full_name} hari ini sudah "{record.get_status_display()}". '
                               'Owner perlu mengoreksinya di ERP.')
     if record and record.check_out and at >= record.check_out:
         raise ValidationError('Jam pulang sudah tercatat lebih awal. Owner perlu mengoreksi jam masuk di ERP.')
+    previous_punctual = record.punctual if record else None
     if record is None:
         record = Attendance(employee=employee, branch_id=employee.branch_id, work_branch_id=device.branch_id,
                             date=day, status='present', notes=f'Absen POS {device.code}'[:255])
@@ -251,8 +259,40 @@ def handle_attendance_checkin(device, payload):
         record.save(update_fields=('check_in', 'punctual'))
     else:
         record.save()
+    # same evidence row as a portal check-in: time, location and device, shown to the owner + pushed
+    from core.attendance_notifications import notify_attendance_owner
+    from core.portal_models import EmployeeCheckIn
+    location = pos_location(payload.get('location'))
+    label = pos_device_label(device, payload.get('deviceLabel'))
+    check_in = EmployeeCheckIn.objects.create(
+        attendance=record, account=None, source='pos', recorded_at=moment, punctuality_cutoff=cutoff,
+        previous_punctual=previous_punctual, device_label=label, **location,
+    )
+    name = employee.full_name
+    transaction.on_commit(lambda: notify_attendance_owner(check_in.pk, label, name), robust=True)
     verdict = '' if cutoff is None else (' · tepat waktu' if record.punctual else ' · lewat batas hadir')
-    return {}, f'Absen masuk {employee.full_name} {at:%H:%M}{verdict}'
+    return {}, f'Absen masuk {employee.full_name} {at:%H:%M}{verdict}{"" if location else " · tanpa lokasi"}'
+
+
+def check_in_source(record):
+    """Where today's check-in came from: portal, pos, or erp (typed by the owner)."""
+    evidence = getattr(record, 'portal_check_in', None)
+    return evidence.source if evidence is not None else 'erp'
+
+
+def pos_location(value):
+    """The phone's GPS fix, validated like the portal's; {} when missing or invalid (never blocks)."""
+    from core.portal_forms import CheckInLocationForm
+    if not isinstance(value, dict):
+        return {}
+    form = CheckInLocationForm({k: value.get(k) for k in ('latitude', 'longitude', 'accuracy')})
+    return form.cleaned_data if form.is_valid() else {}
+
+
+def pos_device_label(device, phone):
+    """'POS SS1 · Samsung SM-A155F (Android) · Chrome': the registered POS device plus the phone."""
+    phone = re.sub(r'[^A-Za-z0-9 ._+()·/-]', '', str(phone or ''))[:80].strip()
+    return ' · '.join(x for x in (f'POS {device.code}', phone) if x)[:110]
 
 
 def handle_attendance_checkout(device, payload):

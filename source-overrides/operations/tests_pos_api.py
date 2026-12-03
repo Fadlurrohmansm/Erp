@@ -258,3 +258,62 @@ class PosAttendanceTests(PosApiBase):
         self.assertEqual(row['tenure'], self.rahman.tenure)
         self.assertNotIn('salary', json.dumps(res.json()))
         self.assertEqual(self.client.get(reverse('api_pos_attendance_summary')).status_code, 401)
+
+
+class PosCheckInEvidenceTests(PosAttendanceTests):
+    """A POS check-in leaves the same evidence as a portal check-in (location, device) and notifies the owner."""
+
+    def test_checkin_stores_location_device_and_notifies_the_owner(self):
+        from unittest import mock
+        from core.models import Attendance
+        with mock.patch('core.attendance_notifications.notify_attendance_owner') as notify, \
+                self.captureOnCommitCallbacks(execute=True):
+            res = self.post_event('attendance.checkin', {
+                'id': 'A1', 'employeeId': f'e{self.rahman.pk}', 'checkInAt': f'{self.today}T12:58:10+07:00',
+                'location': {'latitude': -6.2, 'longitude': 106.8, 'accuracy': 12},
+                'deviceLabel': 'SM-A155F (Android) · Chrome<script>',
+            }, key='attendance.checkin:E1')
+        self.assertEqual(res.status_code, 201, res.content)
+        log = Attendance._base_manager.get(employee=self.rahman).portal_check_in
+        self.assertEqual((log.source, log.account_id), ('pos', None))
+        self.assertEqual((float(log.latitude), float(log.longitude), float(log.accuracy)), (-6.2, 106.8, 12.0))
+        self.assertEqual(log.device_label, f'POS {self.device.code} · SM-A155F (Android) · Chromescript')
+        notify.assert_called_once_with(log.pk, log.device_label, 'Rahman')
+        summary = self.client.get(reverse('api_pos_attendance_summary'),
+                                  {'employees': f'e{self.rahman.pk}'}, **self.auth()).json()
+        self.assertEqual(summary['employees'][0]['today']['source'], 'pos')
+
+    def test_checkin_without_location_is_kept_and_location_page_explains(self):
+        from core.models import Attendance
+        res = self.post_event('attendance.checkin', {
+            'id': 'A1', 'employeeId': f'e{self.rahman.pk}', 'checkInAt': f'{self.today}T12:58:10+07:00',
+            'location': None,
+        }, key='attendance.checkin:E2')
+        self.assertEqual(res.status_code, 201, res.content)
+        self.assertIn('tanpa lokasi', res.json()['message'])
+        log = Attendance._base_manager.get(employee=self.rahman).portal_check_in
+        self.assertFalse(log.has_location)
+        self.client.force_login(self.owner)
+        page = self.client.get(reverse('attendance_notification_location', args=[log.pk]))
+        self.assertEqual(page.status_code, 302)
+        self.assertIn('/attendance/', page['Location'])
+        listing = self.client.get(reverse('attendance_notifications'))
+        self.assertContains(listing, 'Tidak tercatat')
+
+    def test_portal_checkin_wins_over_a_later_pos_checkin(self):
+        from datetime import datetime, time
+        from core.models import Attendance
+        from core.portal_models import EmployeeCheckIn
+        record = Attendance.objects.create(employee=self.rahman, date=timezone.localdate(), status='present',
+                                           check_in=time(12, 40), punctual=True)
+        EmployeeCheckIn.objects.create(attendance=record, account=None, source='portal',
+                                       recorded_at=timezone.now(), latitude=1, longitude=1, accuracy=5)
+        res = self.checkin(at='12:58:10', key='attendance.checkin:E3')
+        self.assertEqual(res.status_code, 201, res.content)
+        self.assertIn('di portal karyawan (12:40)', res.json()['message'])
+        record.refresh_from_db()
+        self.assertEqual(str(record.check_in), '12:40:00')
+        self.assertEqual(EmployeeCheckIn.objects.count(), 1)
+        summary = self.client.get(reverse('api_pos_attendance_summary'),
+                                  {'employees': f'e{self.rahman.pk}'}, **self.auth()).json()
+        self.assertEqual(summary['employees'][0]['today']['source'], 'portal')
