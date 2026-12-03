@@ -3,6 +3,7 @@
     GET  /api/pos/ping
     GET  /api/pos/catalog
     GET  /api/pos/employees   active employees of the branch, to link POS accounts
+    GET  /api/pos/attendance-summary?employees=e1,e2   portal-style attendance totals per employee
     POST /api/pos/events      header Idempotency-Key; repeats answer 409 = already recorded
 
 Auth: ``Authorization: Bearer <device token>`` created in Pengaturan usaha (only a hash is stored).
@@ -168,6 +169,45 @@ def employees(request, device):
         employees=[{'id': f'e{e.pk}', 'code': e.employee_code, 'name': e.full_name, 'position': e.position,
                     'hireDate': e.hire_date.isoformat()} for e in rows],
     )
+
+
+@pos_endpoint('GET')
+def attendance_summary(request, device):
+    """The employee portal's numbers for the POS dashboard: total present, total not present and tenure."""
+    from django.db.models import Count, Q
+    from core.models import Attendance, Employee
+    ids = [x.strip() for x in request.GET.get('employees', '').split(',') if x.strip()][:50]
+    pks = [int(x[1:]) for x in ids if x.startswith('e') and x[1:].isdigit()]
+    today = timezone.localdate()
+    items = []
+    for employee in Employee.objects.filter(pk__in=pks).order_by('full_name'):  # branch-visible only
+        totals = Attendance._base_manager.filter(
+            employee_id=employee.pk, date__range=(employee.hire_date, today),
+        ).aggregate(
+            present=Count('pk', filter=Q(status__in=('present', 'late'))),
+            not_present=Count('pk', filter=Q(status__in=('off', 'sick', 'leave'))),
+            punctual=Count('pk', filter=Q(status='present', punctual=True)),
+        )
+        record = Attendance._base_manager.filter(employee_id=employee.pk, date=today).first()
+        items.append({
+            'id': f'e{employee.pk}',
+            'name': employee.full_name,
+            'position': employee.position,
+            'active': employee.status == 'active',
+            'hireDate': employee.hire_date.isoformat(),
+            'tenure': employee.tenure,
+            'present': totals['present'],
+            'notPresent': totals['not_present'],
+            'punctual': totals['punctual'],
+            'today': None if record is None else {
+                'status': record.status,
+                'statusLabel': record.get_status_display(),
+                'checkIn': record.check_in.strftime('%H:%M') if record.check_in else None,
+                'checkOut': record.check_out.strftime('%H:%M') if record.check_out else None,
+                'punctual': record.punctual,
+            },
+        })
+    return reply(serverTime=timezone.localtime().isoformat(), date=today.isoformat(), employees=items)
 
 
 def find_employee(value, lock=False):

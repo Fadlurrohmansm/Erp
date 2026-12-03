@@ -239,3 +239,22 @@ class PosAttendanceTests(PosApiBase):
         res = self.checkin(key='k3')
         self.assertEqual(res.status_code, 422)
         self.assertIn('Libur', res.json()['message'])
+
+    def test_attendance_summary_matches_the_employee_portal(self):
+        from datetime import date, timedelta
+        from core.models import Attendance
+        today = timezone.localdate()
+        Attendance.objects.create(employee=self.rahman, date=today - timedelta(days=2), status='present', punctual=True)
+        Attendance.objects.create(employee=self.rahman, date=today - timedelta(days=1), status='sick')
+        Attendance.objects.create(employee=self.rahman, date=date(2025, 12, 1), status='present')  # before hire
+        self.checkin(at='13:10:00')
+        res = self.client.get(reverse('api_pos_attendance_summary'),
+                              {'employees': f'e{self.rahman.pk},e999999,x'}, **self.auth())
+        self.assertEqual(res.status_code, 200)
+        [row] = res.json()['employees']
+        self.assertEqual((row['present'], row['notPresent'], row['punctual']), (2, 1, 1))
+        self.assertEqual(row['today']['checkIn'], '13:10')
+        self.assertFalse(row['today']['punctual'])
+        self.assertEqual(row['tenure'], self.rahman.tenure)
+        self.assertNotIn('salary', json.dumps(res.json()))
+        self.assertEqual(self.client.get(reverse('api_pos_attendance_summary')).status_code, 401)
