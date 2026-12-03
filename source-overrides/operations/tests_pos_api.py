@@ -16,7 +16,7 @@ SALE_ID = '01JEXABCDEFGHJKMNPQRSTVWXY'
 CASH_ID = '01JEXABCDEFGHJKMNPQRSTVWX0'
 
 
-class PosApiTests(TestCase):
+class PosApiBase(TestCase):
     def setUp(self):
         self.owner = get_user_model().objects.create_superuser('owner', 'o@example.com', 'testing')
         self.branch = Branch.objects.get()
@@ -70,6 +70,8 @@ class PosApiTests(TestCase):
         payload.update(over)
         return payload
 
+
+class PosApiTests(PosApiBase):
     def test_auth_cors_and_ping(self):
         self.assertEqual(self.client.get(reverse('api_pos_ping')).status_code, 401)
         self.assertEqual(self.client.get(reverse('api_pos_ping'), **self.auth('x' * 40)).status_code, 401)
@@ -171,3 +173,69 @@ class PosApiTests(TestCase):
         self.assertContains(res, token)
         self.assertNotContains(self.client.get(reverse('business_settings')), token)
         self.assertEqual(self.client.get(reverse('api_pos_ping'), **self.auth(token)).status_code, 200)
+
+
+class PosAttendanceTests(PosApiBase):
+    """Employee list for linking POS accounts, and check-in / check-out from the POS shift flow."""
+
+    def setUp(self):
+        super().setUp()
+        from datetime import date, time
+        from core.models import Employee
+        self.branch.punctuality_cutoff = time(13, 0)
+        self.branch.save()
+        self.rahman = Employee.objects.create(employee_code='K1', full_name='Rahman', position='Kasir',
+                                              hire_date=date(2026, 1, 1), base_salary=1500000)
+        self.gone = Employee.objects.create(employee_code='K2', full_name='Lama', position='Kasir',
+                                            hire_date=date(2026, 1, 1), status='inactive')
+        self.today = timezone.localdate().isoformat()
+
+    def checkin(self, at='12:58:10', employee=None, key='attendance.checkin:A1'):
+        return self.post_event('attendance.checkin', {
+            'id': 'A1', 'employeeId': f'e{self.rahman.pk}' if employee is None else employee, 'userName': 'Rahman',
+            'checkInAt': f'{self.today}T{at}+07:00', 'location': {'latitude': -6.2, 'longitude': 106.8, 'accuracy': 12},
+        }, key=key)
+
+    def test_employee_list_has_active_staff_without_pay(self):
+        res = self.client.get(reverse('api_pos_employees'), **self.auth())
+        self.assertEqual(res.status_code, 200)
+        body = res.json()
+        self.assertEqual([e['name'] for e in body['employees']], ['Rahman'])
+        self.assertEqual(body['employees'][0]['id'], f'e{self.rahman.pk}')
+        self.assertNotIn('base_salary', json.dumps(body))
+        self.assertEqual(body['punctualityCutoffs'][0], '13:00')
+        self.assertEqual(self.client.get(reverse('api_pos_employees')).status_code, 401)
+
+    def test_checkin_creates_attendance_with_punctuality_and_is_idempotent(self):
+        from core.models import Attendance
+        res = self.checkin()
+        self.assertEqual(res.status_code, 201, res.content)
+        self.assertIn('tepat waktu', res.json()['message'])
+        record = Attendance._base_manager.get(employee=self.rahman)
+        self.assertEqual((str(record.check_in), record.punctual, record.status), ('12:58:10', True, 'present'))
+        self.assertEqual(record.work_branch_id, self.branch.pk)
+        self.assertEqual(self.checkin().status_code, 409)
+        # a second check-in the same day (other key) keeps the first time
+        again = self.checkin(at='14:00:00', key='attendance.checkin:A2')
+        self.assertEqual(again.status_code, 201)
+        record.refresh_from_db()
+        self.assertEqual(str(record.check_in), '12:58:10')
+
+    def test_late_checkin_loses_the_bonus_and_checkout_sets_the_time(self):
+        from core.models import Attendance
+        self.checkin(at='13:20:00')
+        out = self.post_event('attendance.checkout', {
+            'id': 'A1', 'employeeId': f'e{self.rahman.pk}', 'checkInAt': f'{self.today}T13:20:00+07:00',
+            'checkOutAt': f'{self.today}T22:45:00+07:00'}, key='attendance.checkout:A1')
+        self.assertEqual(out.status_code, 201, out.content)
+        record = Attendance._base_manager.get(employee=self.rahman)
+        self.assertEqual((record.punctual, str(record.check_out)), (False, '22:45:00'))
+
+    def test_checkin_refuses_unlinked_inactive_and_day_off(self):
+        from core.models import Attendance
+        self.assertEqual(self.checkin(employee='', key='k1').status_code, 422)
+        self.assertEqual(self.checkin(employee=f'e{self.gone.pk}', key='k2').status_code, 422)
+        Attendance.objects.create(employee=self.rahman, date=timezone.localdate(), status='off')
+        res = self.checkin(key='k3')
+        self.assertEqual(res.status_code, 422)
+        self.assertIn('Libur', res.json()['message'])

@@ -31,6 +31,7 @@ urlpatterns = [
     # Sayank POS (no trailing slash: the POS calls these exact paths, POST must not be redirected)
     path('api/pos/ping',pos_api.ping,name='api_pos_ping'),
     path('api/pos/catalog',pos_api.catalog,name='api_pos_catalog'),
+    path('api/pos/employees',pos_api.employees,name='api_pos_employees'),
     path('api/pos/events',pos_api.events,name='api_pos_events'),
     path('settings/pos-devices/add/',views.pos_device_create,name='pos_device_create'),
     path('settings/pos-devices/<int:pk>/toggle/',views.pos_device_toggle,name='pos_device_toggle'),

@@ -2,6 +2,7 @@
 
     GET  /api/pos/ping
     GET  /api/pos/catalog
+    GET  /api/pos/employees   active employees of the branch, to link POS accounts
     POST /api/pos/events      header Idempotency-Key; repeats answer 409 = already recorded
 
 Auth: ``Authorization: Bearer <device token>`` created in Pengaturan usaha (only a hash is stored).
@@ -30,7 +31,8 @@ from .models import Channel, Expense, MenuCategory, POSProductAlias, PosDevice, 
 from .services import post_sale, void_sale
 
 WIB = ZoneInfo('Asia/Jakarta')
-EVENT_TYPES = {'sale.created', 'sale.voided', 'cash.movement', 'shift.opened', 'shift.closed'}
+EVENT_TYPES = {'sale.created', 'sale.voided', 'cash.movement', 'shift.opened', 'shift.closed',
+               'attendance.checkin', 'attendance.checkout'}
 # Kas keluar that is a real operating expense. Ingredient shopping stays a POS cash log, because stock
 # purchases have their own flow in the ERP and posting both would double the cost.
 EXPENSE_REASONS = {'beli gas': 'utilities'}
@@ -144,6 +146,92 @@ def catalog(request, device):
         products=[{'id': f'p{p.pk}', 'categoryId': f'c{p.category_id or 0}', 'name': p.name,
                    'price': int(p.price), 'sort': i, 'active': True} for i, p in enumerate(products)],
     )
+
+
+# ---------- employees (POS account linking + attendance) ----------
+
+@pos_endpoint('GET')
+def employees(request, device):
+    """Active employees who may work at the device's branch. No pay data leaves the ERP."""
+    from core.models import Employee
+    from tenancy.models import PUNCTUALITY_WEEKDAY_FIELDS
+    branch = device.branch
+    rows = Employee.objects.filter(status='active').order_by('full_name')
+    cutoffs = []
+    for field in PUNCTUALITY_WEEKDAY_FIELDS:  # Monday … Sunday
+        cutoff = getattr(branch, field) or branch.punctuality_cutoff
+        cutoffs.append(cutoff.strftime('%H:%M') if cutoff else None)
+    return reply(
+        serverTime=timezone.localtime().isoformat(),
+        branch=branch.name,
+        punctualityCutoffs=cutoffs,
+        employees=[{'id': f'e{e.pk}', 'code': e.employee_code, 'name': e.full_name, 'position': e.position,
+                    'hireDate': e.hire_date.isoformat()} for e in rows],
+    )
+
+
+def find_employee(value, lock=False):
+    from core.models import Employee
+    text = str(value or '')
+    if not (text.startswith('e') and text[1:].isdigit()):
+        raise ValidationError('Akun POS ini belum terhubung ke karyawan ERP.')
+    # visibility follows the device branch (own employees + shared ones)
+    if not Employee.objects.filter(pk=int(text[1:])).exists():
+        raise ValidationError('Karyawan tidak ditemukan di cabang ini. Hubungkan ulang akun POS-nya.')
+    manager = Employee._base_manager.select_for_update() if lock else Employee._base_manager
+    return manager.get(pk=int(text[1:]))
+
+
+def handle_attendance_checkin(device, payload):
+    """Same rules as the employee portal check-in, with the POS device as the place of work."""
+    from core.attendance_rules import is_punctual
+    from core.models import Attendance
+    day, moment = local_date(payload.get('checkInAt'))
+    at = moment.astimezone(WIB).time().replace(microsecond=0)
+    # the owner attendance editor and the portal take the same employee row lock
+    employee = find_employee(payload.get('employeeId'), lock=True)
+    if employee.status != 'active' or employee.hire_date > day:
+        raise ValidationError(f'Absensi {employee.full_name} belum tersedia (karyawan tidak aktif atau belum mulai kerja).')
+    record = Attendance._base_manager.filter(employee_id=employee.pk, date=day).first()
+    if record and (record.check_in or hasattr(record, 'portal_check_in')):
+        return {}, f'Jam masuk {employee.full_name} sudah tercatat ({record.check_in:%H:%M})' if record.check_in             else f'Jam masuk {employee.full_name} sudah tercatat'
+    if record and record.status not in ('present', 'late'):
+        raise ValidationError(f'Status absensi {employee.full_name} hari ini sudah "{record.get_status_display()}". '
+                              'Owner perlu mengoreksinya di ERP.')
+    if record and record.check_out and at >= record.check_out:
+        raise ValidationError('Jam pulang sudah tercatat lebih awal. Owner perlu mengoreksi jam masuk di ERP.')
+    if record is None:
+        record = Attendance(employee=employee, branch_id=employee.branch_id, work_branch_id=device.branch_id,
+                            date=day, status='present', notes=f'Absen POS {device.code}'[:255])
+    record.check_in = at
+    branch = record.work_branch if record.work_branch_id else employee.branch
+    cutoff = branch.punctuality_cutoff_for(day)
+    record.punctual = cutoff is not None and record.status == 'present' and is_punctual(at, cutoff)
+    if record.pk:
+        record.save(update_fields=('check_in', 'punctual'))
+    else:
+        record.save()
+    verdict = '' if cutoff is None else (' · tepat waktu' if record.punctual else ' · lewat batas hadir')
+    return {}, f'Absen masuk {employee.full_name} {at:%H:%M}{verdict}'
+
+
+def handle_attendance_checkout(device, payload):
+    from core.models import Attendance
+    day, _ = local_date(payload.get('checkInAt') or payload.get('checkOutAt'))
+    _, moment = local_date(payload.get('checkOutAt'))
+    at = moment.astimezone(WIB).time().replace(microsecond=0)
+    employee = find_employee(payload.get('employeeId'), lock=True)
+    record = Attendance._base_manager.filter(employee_id=employee.pk, date=day).first()
+    if record is None or not record.check_in:
+        raise ValidationError(f'Jam masuk {employee.full_name} tanggal {day:%d-%m-%Y} belum ada di ERP. '
+                              'Kirim ulang absen masuknya dulu.')
+    if moment.astimezone(WIB).date() != day or at <= record.check_in:
+        # the ERP keeps one row per day and needs check-out after check-in on that same day
+        return {}, f'Jam pulang {employee.full_name} lewat tengah malam, owner mengisinya di ERP'
+    if record.check_out is None or at > record.check_out:
+        record.check_out = at
+        record.save(update_fields=('check_out',))
+    return {}, f'Absen pulang {employee.full_name} {record.check_out:%H:%M}'
 
 
 # ---------- events ----------
@@ -274,6 +362,8 @@ HANDLERS = {
     'cash.movement': handle_cash_movement,
     'shift.opened': handle_log_only,
     'shift.closed': handle_log_only,
+    'attendance.checkin': handle_attendance_checkin,
+    'attendance.checkout': handle_attendance_checkout,
 }
 
 
