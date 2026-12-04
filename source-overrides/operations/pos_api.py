@@ -452,6 +452,14 @@ HANDLERS = {
 }
 
 
+def notify_owner(kind, payload, device, key, sale_pk=None):
+    """Push shifts, sales and voids to the owner's phone once the event is stored."""
+    from .pos_notifications import NOTIFIED, notify_pos_event
+    if kind in NOTIFIED:
+        code = device.code
+        transaction.on_commit(lambda: notify_pos_event(kind, payload, code, key, sale_pk), robust=True)
+
+
 @pos_endpoint('POST')
 def events(request, device):
     try:
@@ -464,6 +472,7 @@ def events(request, device):
     if kind not in EVENT_TYPES or not key or payload is None:
         return reply(400, ok=False, message='Event POS tidak lengkap.')
     existing = PosEvent.objects.filter(idempotency_key=key).first()
+    first_delivery = existing is None
     if existing and existing.status == 'done':
         return reply(409, ok=True, message='Sudah tercatat.', erpId=existing.sale_id or existing.expense_id)
     try:
@@ -479,6 +488,8 @@ def events(request, device):
                           'status': 'done', 'message': message, 'sale': links.get('sale'),
                           'expense': links.get('expense')},
             )
+            if first_delivery:
+                notify_owner(kind, payload, device, key, event.sale_id)
     except ValidationError as exc:
         text = '; '.join(exc.messages)[:255]
         PosEvent.objects.update_or_create(
@@ -486,6 +497,9 @@ def events(request, device):
             defaults={'device': device, 'type': kind, 'occurred_at': occurred, 'payload': payload,
                       'status': 'rejected', 'message': text},
         )
+        # the cashier really did it, even if the ERP could not book it yet: tell the owner once
+        if first_delivery:
+            notify_owner(kind, payload, device, key)
         return reply(422, ok=False, message=text)
     except (TypeError, ValueError, AttributeError):
         return reply(400, ok=False, message='Isi event POS tidak valid.')

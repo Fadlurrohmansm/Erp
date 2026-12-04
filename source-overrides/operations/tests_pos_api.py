@@ -319,3 +319,79 @@ class PosCheckInEvidenceTests(PosAttendanceTests):
         summary = self.client.get(reverse('api_pos_attendance_summary'),
                                   {'employees': f'e{self.rahman.pk}'}, **self.auth()).json()
         self.assertEqual(summary['employees'][0]['today']['source'], 'portal')
+
+
+class PosOwnerNotificationTests(PosApiBase):
+    """Shifts, sales and voids reach the owner's phone once per event, never on a retry."""
+
+    def sent(self):
+        from unittest import mock
+        return mock.patch('core.attendance_notifications.send_owner_push')
+
+    def test_shift_open_and_close_notify_the_owner(self):
+        with self.sent() as push, self.captureOnCommitCallbacks(execute=True):
+            self.post_event('shift.opened', {'id': 'S1', 'openedAt': f'{self.when[:10]}T08:02:00+07:00',
+                                             'openingCash': 200000, 'cashier': {'id': 'u1', 'name': 'Rahman'}})
+            self.post_event('shift.closed', {'id': 'S1', 'closedBy': {'id': 'u1', 'name': 'Rahman'},
+                                             'salesTotal': 1250000, 'salesCount': 34, 'voidCount': 1,
+                                             'difference': -2000})
+        opened, closed = (json.loads(c.args[0]) for c in push.call_args_list)
+        self.assertEqual(opened['title'], 'Rahman membuka shift')
+        self.assertEqual(opened['body'], 'POS SS1 · 08.02 WIB · modal Rp200.000')
+        self.assertEqual(closed['title'], 'Rahman menutup shift')
+        self.assertEqual(closed['body'], 'Penjualan Rp1.250.000 · 34 transaksi · 1 dibatalkan · kas kurang Rp2.000 · POS SS1')
+        self.assertEqual((opened['kind'], opened['path']), ('pos', reverse('sale_list')))
+
+    def test_sale_notifies_once_and_opens_the_erp_sale(self):
+        payload = self.sale_payload(cashier={'id': 'u1', 'name': 'Rahman', 'role': 'cashier'})
+        with self.sent() as push, self.captureOnCommitCallbacks(execute=True):
+            self.post_event('sale.created', payload)
+            self.post_event('sale.created', payload)  # retry: already recorded
+        push.assert_called_once()
+        message = json.loads(push.call_args.args[0])
+        sale = Sale.objects.get()
+        self.assertEqual(message['title'], 'Transaksi Rp38.000')
+        self.assertEqual(message['body'], 'Rahman · 2× Seblak Cinta · Tunai + QRIS · POS SS1')
+        self.assertEqual(message['path'], reverse('sale_detail', args=[sale.pk]))
+        self.assertTrue(message['tag'].startswith('pos-sale.created:'))
+
+    def test_rejected_sale_still_notifies_once(self):
+        payload = self.sale_payload(lines=[{'productId': 'x', 'productName': 'Seblak Rindu', 'unitPrice': 12000,
+                                            'qty': 1, 'modifiers': [], 'lineTotal': 12000}],
+                                    total=12000, payments=[{'method': 'qris', 'amount': 12000}])
+        with self.sent() as push, self.captureOnCommitCallbacks(execute=True):
+            self.assertEqual(self.post_event('sale.created', payload).status_code, 422)
+            POSProductAlias.objects.create(name='Seblak Rindu', product=self.cinta)
+            self.assertEqual(self.post_event('sale.created', payload).status_code, 201)
+        push.assert_called_once()
+        self.assertEqual(json.loads(push.call_args.args[0])['body'], 'Kasir · Seblak Rindu · QRIS · POS SS1')
+
+    def test_void_notifies_with_who_and_why(self):
+        self.post_event('sale.created', self.sale_payload())
+        with self.sent() as push, self.captureOnCommitCallbacks(execute=True):
+            self.post_event('sale.voided', {'id': SALE_ID, 'invoiceNo': 'SS1-261202-0042', 'total': 38000,
+                                            'voidedBy': {'id': 'u1', 'name': 'Rahman', 'role': 'cashier'},
+                                            'reason': 'Pesanan batal: pelanggan pergi'})
+        message = json.loads(push.call_args.args[0])
+        self.assertEqual(message['title'], 'Transaksi dibatalkan · Rp38.000')
+        self.assertEqual(message['body'], 'Rahman · No. 0042 · Alasan: Pesanan batal: pelanggan pergi · POS SS1')
+
+    def test_cash_movement_does_not_notify(self):
+        with self.sent() as push, self.captureOnCommitCallbacks(execute=True):
+            self.post_event('cash.movement', {'id': CASH_ID, 'type': 'out', 'reason': 'Belanja', 'amount': 5000,
+                                              'occurredAt': self.when})
+        push.assert_not_called()
+
+    def test_push_payload_goes_to_owner_devices(self):
+        from unittest import mock
+        from django.test import override_settings
+        from core.attendance_notifications import send_owner_push
+        from core.portal_models import AttendancePushSubscription
+        AttendancePushSubscription.objects.create(
+            user=self.owner, endpoint='https://fcm.googleapis.com/fcm/send/abc', p256dh='k', auth='a')
+        with override_settings(ERP_PUSH_PUBLIC_KEY='pub', ERP_PUSH_PRIVATE_KEY='priv', ERP_PUSH_SUBJECT='mailto:x@example.com'), \
+                mock.patch('pywebpush.webpush') as webpush:
+            send_owner_push('{"kind": "pos"}', ttl=60)
+        webpush.assert_called_once()
+        self.assertEqual(webpush.call_args.kwargs['data'], '{"kind": "pos"}')
+        self.assertEqual(webpush.call_args.kwargs['ttl'], 60)

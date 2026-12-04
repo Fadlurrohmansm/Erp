@@ -143,6 +143,16 @@ def attendance_push_subscription(request):
 
 
 def notify_attendance_owner(check_in_id, device_label='', employee_name=''):
+    send_owner_push(json.dumps({
+        'checkIn': check_in_id,
+        'device': device_label,
+        'name': employee_name[:80],
+        'path': reverse('attendance_notification_location', args=[check_in_id]),
+    }))
+
+
+def send_owner_push(payload, ttl=3600):
+    """Push one JSON payload to every active owner's enabled devices; dead subscriptions are dropped."""
     if not push_configured():
         return
 
@@ -157,12 +167,6 @@ def notify_attendance_owner(check_in_id, device_label='', employee_name=''):
     subscriptions = AttendancePushSubscription.objects.filter(
         user__is_active=True, user__is_superuser=True,
     )
-    payload = json.dumps({
-        'checkIn': check_in_id,
-        'device': device_label,
-        'name': employee_name[:80],
-        'path': reverse('attendance_notification_location', args=[check_in_id]),
-    })
     with PushSession() as session:
         for device in subscriptions:
             if not valid_endpoint(device.endpoint):
@@ -176,7 +180,7 @@ def notify_attendance_owner(check_in_id, device_label='', employee_name=''):
                     data=payload,
                     vapid_private_key=settings.ERP_PUSH_PRIVATE_KEY,
                     vapid_claims={'sub': settings.ERP_PUSH_SUBJECT},
-                    ttl=3600,
+                    ttl=ttl,
                     timeout=2,
                     requests_session=session,
                 )
@@ -185,6 +189,6 @@ def notify_attendance_owner(check_in_id, device_label='', employee_name=''):
                 if status in (404, 410):
                     subscriptions.filter(pk=device.pk, p256dh=device.p256dh, auth=device.auth).delete()
                 else:
-                    logger.warning('Attendance push not sent (%s)', status)
+                    logger.warning('Owner push not sent (%s)', status)
             except (RequestException, ValueError):
-                logger.warning('Attendance push delivery failed')
+                logger.warning('Owner push delivery failed')
