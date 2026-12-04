@@ -214,14 +214,21 @@ input[type=checkbox],input[type=radio]{accent-color:var(--u-olive)}
   .sidebar-bottom{padding-top:8px;border-top:1px solid var(--u-line);margin-top:12px}
   body.nav-open .mobile-shade{background:rgba(28,29,26,.36);backdrop-filter:none}
 
-  /* Dock: same five items on every page, 48px targets, one clear active state */
-  .mobile-dock{background:var(--u-card);border-top:1px solid var(--u-line);box-shadow:none;padding-top:6px}
-  .mobile-dock>:is(a,button){min-height:52px;gap:4px;border-radius:var(--u-r-ctl);color:var(--u-text-3);font-size:11px;font-weight:500;letter-spacing:0;background:transparent;transition:color .15s var(--u-ease)}
-  .mobile-dock .icon{width:20px;height:20px;stroke-width:1.5;padding:0;box-sizing:content-box;border-radius:999px;transition:background-color .15s var(--u-ease)}
-  .mobile-dock>:is(a,button) .icon{width:20px;height:20px;padding:4px 16px}
-  .mobile-dock>:is(.active,button[aria-expanded=true]){background:transparent;color:var(--u-text)}
-  .mobile-dock>:is(.active,button[aria-expanded=true]) .icon{background:var(--u-lime);color:var(--u-lime-ink)}
-  .mobile-dock>:is(a,button):active .icon{background:var(--u-raised)}
+  /* Dock: a floating pill above the page. Same five items everywhere, 48px targets; the active tab is an
+     ink pill with its label (like the brand mark), the others show their icon only */
+  body{--phone-dock:calc(84px + env(safe-area-inset-bottom))}
+  .mobile-dock{inset:auto max(12px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));display:flex;align-items:center;gap:2px;min-height:0;padding:6px;border:1px solid var(--u-line);border-radius:999px;background:rgba(255,255,255,.9);-webkit-backdrop-filter:saturate(1.4) blur(16px);backdrop-filter:saturate(1.4) blur(16px);box-shadow:0 12px 32px rgba(28,29,26,.14),0 2px 6px rgba(28,29,26,.06)}
+  .mobile-dock>:is(a,button){position:relative;flex:1 1 0;display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:48px;padding:0 10px;border:0;border-radius:999px;color:var(--u-text-3);background:transparent;font-size:13px;font-weight:600;letter-spacing:0;transition:flex-grow .28s var(--u-ease),background-color .2s var(--u-ease),color .2s var(--u-ease),transform .12s var(--u-ease)}
+  .mobile-dock>:is(a,button) .icon,.mobile-dock .icon{width:22px;height:22px;padding:0;stroke-width:1.6;background:none;border-radius:0}
+  .mobile-dock>:is(a,button)>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .mobile-dock>:is(a,button).active{flex-grow:3;padding:0 14px;background:var(--u-text);color:var(--u-lime)}
+  .mobile-dock>:is(a,button).active>span{position:static;width:auto;height:auto;overflow:hidden;clip:auto;text-overflow:ellipsis;color:#fff}
+  .mobile-dock>:is(a,button).active .icon{background:none;color:var(--u-lime)}
+  .mobile-dock>button[aria-expanded=true]:not(.active){background:var(--u-raised);color:var(--u-text)}
+  .mobile-dock>:is(a,button):not(.active):hover{background:rgba(28,29,26,.05);color:var(--u-text)}
+  .mobile-dock>:is(a,button):active{transform:scale(.95)}
+  .mobile-dock>:is(a,button):active .icon{background:none}
+  @media (prefers-reduced-motion:reduce){.mobile-dock>:is(a,button){transition:none}}
   .app:has(> .mobile-dock){background:var(--u-bg)}
   .app:has(> .mobile-dock){--phone-surface:var(--u-bg);--phone-border:var(--u-line);--phone-ink:var(--u-text);--phone-muted:var(--u-text-2)}
 }
