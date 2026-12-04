@@ -664,8 +664,8 @@ body .sidebar.sidebar :is(.branch-picker label,.branch-add,.brand small){font-si
 .has-nav-pill>a.active{background:transparent!important}
 .has-nav-pill.is-measuring>a,.has-nav-pill.is-measuring>a *{transition:none!important}
 .has-nav-pill>a .icon{transition:color .2s var(--ease)}
-/* dock tabs widen on the same curve as the pill (a later rule had dropped the width transition), and the label fades in */
-.mobile-dock>:is(a,button){transition:flex-grow .34s var(--ease),padding .34s var(--ease),background-color var(--m-in) var(--ease),color .2s var(--ease),transform var(--m-press) var(--ease)}
-.has-nav-pill>a.active>span{animation:nav-label .34s var(--ease) both}
-@keyframes nav-label{from{opacity:0;translate:-4px 0}}
-@media (prefers-reduced-motion:reduce){.mobile-dock>:is(a,button){transition:none}.has-nav-pill>a.active>span{animation:none}}
+/* dock: icons only, five equal slots; the label stays for screen readers */
+.mobile-dock>:is(a,button){transition:background-color var(--m-in) var(--ease),color .2s var(--ease),transform var(--m-press) var(--ease)}
+.mobile-dock>:is(a,button).active{flex-grow:1;padding:0 10px}
+.mobile-dock>:is(a,button).active>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (prefers-reduced-motion:reduce){.mobile-dock>:is(a,button){transition:none}}
