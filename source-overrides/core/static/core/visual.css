@@ -282,7 +282,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--g)}
 .report-row.final{background:linear-gradient(135deg,var(--g),var(--g-3))!important;color:#fff!important;border:0!important;border-radius:18px}
 .report-row.final>:last-child{color:#fff!important;font-size:20px!important;font-weight:600!important}
 .report-row>:last-child,.channel-row strong,.table-wrap td.number{font-family:inherit!important}
-.erp-attendance{background:transparent}
+body.erp-attendance{background:var(--c-bg)}
 .att-button{border-radius:999px!important}
 .att-button--lime{background:var(--g);color:#fff;border-color:var(--g)}
 .att-button--lime:hover{background:var(--g-2);color:#fff}
@@ -652,3 +652,20 @@ body .sidebar.sidebar :is(.branch-picker label,.branch-add,.brand small){font-si
   /* sales: the Detail button sits beside the status instead of on its own row */
   .sales-ledger .phone-cards td[data-mobile-actions]{grid-column:2;justify-self:end;align-self:end}
 }
+
+/* ---------- 13. Nav motion ----------
+   One green pill per nav that slides to the tapped tab (nav-motion.js moves it on tap). The tabs
+   lose their own fill while the pill paints it; widths still animate in the dock. */
+.has-nav-pill:not(.mobile-dock){position:relative}
+.nav-pill{position:absolute;left:0;top:0;z-index:0;border-radius:999px;background:var(--g);pointer-events:none;opacity:0;will-change:transform;
+  transition:transform .34s var(--ease),width .34s var(--ease),height .34s var(--ease),opacity .2s var(--ease)}
+.nav-pill.is-still{transition:none}
+.has-nav-pill>a{position:relative;z-index:1}
+.has-nav-pill>a.active{background:transparent!important}
+.has-nav-pill.is-measuring>a,.has-nav-pill.is-measuring>a *{transition:none!important}
+.has-nav-pill>a .icon{transition:color .2s var(--ease)}
+/* dock tabs widen on the same curve as the pill (a later rule had dropped the width transition), and the label fades in */
+.mobile-dock>:is(a,button){transition:flex-grow .34s var(--ease),padding .34s var(--ease),background-color var(--m-in) var(--ease),color .2s var(--ease),transform var(--m-press) var(--ease)}
+.has-nav-pill>a.active>span{animation:nav-label .34s var(--ease) both}
+@keyframes nav-label{from{opacity:0;translate:-4px 0}}
+@media (prefers-reduced-motion:reduce){.mobile-dock>:is(a,button){transition:none}.has-nav-pill>a.active>span{animation:none}}
