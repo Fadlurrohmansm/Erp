@@ -498,3 +498,63 @@ body .sidebar.sidebar .branch-picker select:not([multiple]):not([size]){min-heig
     select:not([multiple]):not([size]) option{min-height:52px;padding:12px 16px;font-size:16px;border-radius:18px}
   }
 }
+
+/* ---------- 11. Taste pass ----------
+   One accent (the green), neutral greys with no violet cast, nothing under 13px, sentence-case
+   labels without tracking, one filled button per view (filters submit as quiet buttons), no
+   resting shadows, short motion with no page entrance, hover only where a mouse exists. */
+:root{
+  --pink:var(--g);--pink-dark:var(--g-3);--pink-light:var(--g-soft);--green:var(--g);
+  --ink:var(--c-text);--muted:var(--c-text-3);--line:var(--c-line);--bg:var(--c-bg);
+  --u-lime-soft:var(--g-soft);--u-lime-ink:var(--g-3);--u-text:var(--c-text);--u-text-2:var(--c-text-2);--u-text-3:var(--c-text-3);
+  --shadow:none;--ease:cubic-bezier(.2,.8,.2,1);--m-in:150ms;--m-out:120ms;--m-press:90ms
+}
+/* type floor: 13px, labels in sentence case */
+.eyebrow{font-size:13px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--c-text-3)}
+.eyebrow:first-letter{text-transform:uppercase}
+body .sidebar.sidebar .nav-caption,body .sidebar.sidebar:is(:hover,:focus-within) .nav-caption{font-size:13px!important;font-weight:500!important;letter-spacing:0!important;text-transform:none!important}
+select:not([multiple]):not([size]) optgroup legend,select:not([multiple]):not([size]) optgroup::before{font-size:13px!important;letter-spacing:0!important;text-transform:none!important}
+.ms-table th{text-transform:none!important;letter-spacing:0!important}
+.ms-q-label{text-transform:none!important;letter-spacing:0!important}
+.subtext,.table-note,.field-help,.helptext,.kpi-caption,.chart-legend,.footer,.pagination,.breadcrumb,.form-heading p,.info-banner,.errorlist,
+.pill,.badge,.tag,.dash-status,.pr-status,.table-wrap th,table th,.field label,label.field-label,.recipe-row label,.sale-row label,
+.stock-item small,.mini-stat,.receipt-meta small,.report-row small,.empty,.dash-label,.panel-head .subtext,.brand small,.toast,.dash-chip{font-size:13px}
+.field label,label.field-label{font-weight:500;color:var(--c-text-2)}
+/* one filled button per view: filter submits go quiet */
+:is(.filters,.sales-filters,.att-filter-form,.pr-payment-filter,.pr-filter,.report-filter-form,.menu-sales-filters,.hpp-filter-form) :is(.btn:not(.secondary):not(.danger),button:not(.secondary):not(.danger):not([class*=icon])),
+.panel>form[method=get]>.btn,.dash-month .dash-button{background:#fff!important;color:var(--c-text)!important;border:1px solid var(--c-line-2)!important}
+:is(.filters,.sales-filters,.att-filter-form,.pr-payment-filter,.pr-filter,.report-filter-form,.menu-sales-filters,.hpp-filter-form) :is(.btn:not(.secondary):not(.danger),button:not(.secondary):not(.danger):not([class*=icon])):hover,
+.panel>form[method=get]>.btn:hover{background:var(--c-fill)!important}
+/* controls: 44px on desktop, buttons step on press */
+.btn{min-height:44px;padding-inline:20px}
+.btn.small{min-height:36px;padding-inline:14px}
+:is(.filters,.sales-filters,.att-filter-form,.pr-payment-filter,.pr-filter,.report-filter-form,.dashboard-filter:not(.dash-week),.menu-sales-filters,.hpp-filter-form) :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select:not([multiple]):not([size]):not([hidden])){height:44px!important;min-height:44px!important;font-size:14px!important}
+:is(.filters,.sales-filters,.att-filter-form,.pr-payment-filter,.pr-filter,.report-filter-form,.dashboard-filter:not(.dash-week),.menu-sales-filters,.report-export-actions,.pr-filter-actions) :is(.btn,button,.text-link,.att-button):not(.x){height:44px!important;min-height:44px!important;font-size:14px!important}
+:is(.btn,.dash-pill,.dash-round,.mobile-dock>a,.mobile-dock>button,.hpp-nav>a){transition:background-color var(--m-in) var(--ease),border-color var(--m-in) var(--ease),color var(--m-in) var(--ease),transform var(--m-press) var(--ease)}
+:is(.btn,.dash-pill,.dash-round,.mobile-dock>a,.mobile-dock>button,button):active{transform:scale(.985)}
+/* motion: no entrance on every page, quicker rail */
+.main-content{animation:none!important}
+@media (min-width:721px){body .sidebar.sidebar{transition:width .2s var(--ease),box-shadow .2s var(--ease)}}
+/* hover feedback only with a fine pointer */
+@media (hover:none){
+  .table-wrap tbody tr:hover td{background:transparent}
+  :is(.btn.secondary,.dash-pill,.dash-round,.hpp-nav>a):hover{background:#fff}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:0s!important;animation:none!important}}
+/* small text that page sheets set at 9-12px */
+.main-content :is(small,figcaption,summary,dt,.dash-label,.dash-hint,.dash-link,.dash-inline-link,.dash-button,.dash-rank,.dash-list li,.dash-trend-total span,.dash-hero small,.dash-hero-foot span,.mobile-cell-label,.mobile-table-controls span,.mobile-table-controls button,.table-note,.field-help,.helptext),
+body .sidebar.sidebar :is(.branch-picker label,.branch-add,.brand small){font-size:13px!important}
+.main-content :is(.dash-vbars-ticks li,.dash-vbar em,.dash-area-dot em,.dash-areachart figcaption span){font-size:13px!important}
+.main-content .table-wrap td,.main-content .dash-table td{font-size:14px}
+.main-content :is(label,label>span,output,.dash-week button>span,.dash-channel span),
+.menu-sales :is(.ms-jump a,.ms-footnote,.ms-footnote strong,.ms-insight-icon,.ms-avg-line span,.ms-columns-axis span,.ms-weekday span,.ms-legend li,.ms-rank,.ms-table th,.ms-quadrant p,.ms-quadrant summary span,.ms-inline-sort label,.panel>span),
+.att-page :is(p,p strong,th,.att-day-number,.att-status,.att-bulk output,.att-bulk button,.att-record-flag,.att-form-help),
+:is(.pr-meta,.pr-link,.pr-search,.pr-empty){font-size:13px!important}
+.main-content :is(.dash-kpis span,.dash-split span){font-size:13px!important}
+/* phone calendar: the status word does not fit a 13px label, so it shows as a dot (the word stays for screen readers) */
+@media (max-width:720px){
+  .att-page .att-status{display:block;width:8px;height:8px;min-width:0;margin:4px 0 0;padding:0!important;border:0;border-radius:50%;overflow:hidden;background:currentColor!important;-webkit-text-fill-color:transparent;font-size:1px!important;line-height:0}
+}
+/* status chips are tonal, so the page keeps a single filled control */
+.dash-v3 .dash-chip:not(.dash-chip--bad){background:var(--g-soft)!important;color:var(--g-3)!important}
+.dash-v3 .dash-areachart{margin-top:30px}
