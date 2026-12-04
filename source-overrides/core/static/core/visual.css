@@ -107,7 +107,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]
 input:focus-visible,select:focus-visible,textarea:focus-visible{outline:0;border-color:var(--g);box-shadow:0 0 0 4px rgba(31,138,76,.15)}
 input[type=checkbox],input[type=radio]{accent-color:var(--g)}
 .btn:focus-visible,a:focus-visible,button:focus-visible{outline:2px solid var(--g);outline-offset:2px}
-:is(.filters,.sales-filters,.att-filter-form,.pr-payment-filter,.pr-filter,.report-filter-form,.dashboard-filter:not(.dash-week),.menu-sales-filters) :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select){border-radius:999px!important;padding-inline:14px!important}
+:is(.filters,.sales-filters,.att-filter-form,.pr-payment-filter,.pr-filter,.report-filter-form,.dashboard-filter:not(.dash-week),.menu-sales-filters) input:not([type=checkbox]):not([type=radio]):not([type=hidden]){border-radius:999px!important;padding-inline:14px!important}
 :is(.filters,.sales-filters,.att-filter-form,.pr-payment-filter,.pr-filter,.report-filter-form,.dashboard-filter:not(.dash-week),.menu-sales-filters,.report-export-actions,.pr-filter-actions) :is(.btn,button,.text-link,.att-button){border-radius:999px!important}
 :is(.page-heading,.workflow-header,.pr-heading,.att-heading) :is(.btn,.att-button){border-radius:999px!important}
 .hpp-nav{background:#fff;border:0;border-radius:999px;padding:5px;box-shadow:var(--shadow)}
@@ -377,4 +377,124 @@ body:has(.staff-shell),body.entry-page{font-family:"Figtree",Inter,system-ui,san
   .mobile-dock>:is(a,button).active>span,.mobile-dock>:is(a,button).active .icon{color:#fff}
   .mobile-dock>:is(a,button):not(.active):hover{background:var(--c-fill);color:var(--c-text)}
   .mobile-dock>button[aria-expanded=true]:not(.active){background:var(--c-fill);color:var(--c-text)}
+}
+
+/* ---------- 9. Dropdowns ----------
+   Every single select gets the same closed look: white field, green focus ring, one chevron.
+   Where the browser supports customizable selects (Chrome 135+, Android included) the list that
+   opens is styled too: a white card on desktop, a bottom sheet on phones. Elsewhere the native
+   list opens from the styled field. Disclosure summaries share the chevron. */
+:root{
+  --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --chev-ink:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23555' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --check:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")
+}
+select:not([multiple]):not([size]){
+  -webkit-appearance:none!important;appearance:none!important;
+  min-height:44px;padding:0 42px 0 16px!important;
+  border:1px solid var(--c-line-2);border-radius:14px;
+  background:#fff var(--chev-ink) no-repeat right 15px center/16px 16px!important;
+  color:var(--c-text);font-size:14px;font-weight:500;line-height:1.3;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;
+  transition:border-color .15s,box-shadow .15s,background-color .15s
+}
+select:not([multiple]):not([size]):hover{border-color:rgba(17,17,17,.24)}
+select:not([multiple]):not([size]):disabled{background-color:var(--c-fill)!important;color:var(--c-text-3);cursor:not-allowed}
+:is(.filters,.sales-filters,.att-filter-form,.pr-payment-filter,.pr-filter,.report-filter-form,.dashboard-filter:not(.dash-week),.menu-sales-filters,.hpp-filter-form) select:not([multiple]):not([size]):not([hidden]),.ms-inline-sort select:not([multiple]):not([size]):not([hidden]){padding:0 40px 0 14px!important;border-radius:999px!important}
+@supports (appearance:base-select){:is(.filters,.sales-filters,.att-filter-form,.pr-payment-filter,.pr-filter,.report-filter-form,.dashboard-filter:not(.dash-week),.menu-sales-filters,.hpp-filter-form) select:not([multiple]):not([size]):not([hidden])::picker-icon{margin-right:-26px}}
+body .sidebar.sidebar .branch-picker select:not([multiple]):not([size]){min-height:40px;border-radius:14px;font-size:13px;background-color:var(--c-fill)!important;border-color:transparent}
+
+@supports (appearance:base-select){
+  select:not([multiple]):not([size]){appearance:base-select!important;display:flex!important;flex-wrap:nowrap;align-items:center;gap:10px;background-image:none!important}
+  select:not([multiple]):not([size])::picker-icon{content:"";flex:0 0 16px;width:16px;height:16px;margin-left:auto;margin-right:-26px;background:currentColor;color:var(--c-text-2);-webkit-mask:var(--chev) center/16px no-repeat;mask:var(--chev) center/16px no-repeat;transition:rotate .22s var(--ease),color .15s}
+  select:not([multiple]):not([size]):open{border-color:var(--g);box-shadow:0 0 0 4px rgba(31,138,76,.15)}
+  select:not([multiple]):not([size]):open::picker-icon{rotate:180deg;color:var(--g)}
+  select:not([multiple]):not([size])::picker(select){
+    appearance:base-select;
+    min-width:anchor-size(width);max-height:min(360px,55vh);margin-block:6px;padding:6px;
+    border:1px solid var(--c-line);border-radius:20px;background:#fff;color:var(--c-text);
+    box-shadow:var(--shadow-pop);overflow-y:auto;scrollbar-width:thin;
+    opacity:0;translate:0 -6px;
+    transition:opacity .16s var(--ease),translate .2s var(--ease),overlay .2s allow-discrete,display .2s allow-discrete
+  }
+  select:not([multiple]):not([size]):open::picker(select){opacity:1;translate:0 0}
+  @starting-style{select:not([multiple]):not([size]):open::picker(select){opacity:0;translate:0 -6px}}
+  select:not([multiple]):not([size]) option{
+    display:flex;align-items:center;gap:10px;min-height:42px;padding:9px 12px;
+    border-radius:14px;color:var(--c-text);font-size:14px;font-weight:500;white-space:normal;cursor:pointer;
+    transition:background-color .12s
+  }
+  select:not([multiple]):not([size]) option:hover,select:not([multiple]):not([size]) option:focus-visible{background:var(--c-fill);outline:0}
+  select:not([multiple]):not([size]) option:checked{background:var(--g-soft);color:var(--g-3);font-weight:600}
+  select:not([multiple]):not([size]) option::checkmark{content:"";order:2;flex:0 0 16px;width:16px;height:16px;margin-left:auto;background:currentColor;-webkit-mask:var(--check) center/16px no-repeat;mask:var(--check) center/16px no-repeat}
+  select:not([multiple]):not([size]) option:disabled{color:var(--c-text-3);cursor:default;background:none}
+  select:not([multiple]):not([size]) optgroup{padding:4px 0}
+  select:not([multiple]):not([size]) optgroup legend,select:not([multiple]):not([size]) optgroup::before{padding:8px 12px 4px;font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--c-text-3)}
+  @media (prefers-reduced-motion:reduce){select:not([multiple]):not([size])::picker(select),select:not([multiple]):not([size])::picker-icon{transition:none}}
+}
+
+/* Disclosures (Lihat angka harian, Atur layout, filter panels): one chevron that turns */
+.main-content details:not(.hpp-sidebar)>summary{list-style:none;cursor:pointer}
+.main-content details:not(.hpp-sidebar)>summary::-webkit-details-marker{display:none}
+.main-content details:not(.hpp-sidebar)>summary::before{content:"";display:inline-block;flex:0 0 16px;width:16px;height:16px;margin-right:8px;vertical-align:-3px;background:currentColor;-webkit-mask:var(--chev) center/16px no-repeat;mask:var(--chev) center/16px no-repeat;rotate:-90deg;transition:rotate .22s var(--ease)}
+.main-content details[open]:not(.hpp-sidebar)>summary::before{rotate:0deg}
+.hpp-sidebar>summary::after{border:0!important;width:16px!important;height:16px!important;transform:none!important;background:currentColor;-webkit-mask:var(--chev) center/16px no-repeat;mask:var(--chev) center/16px no-repeat;opacity:.7;transition:rotate .22s var(--ease)}
+.hpp-sidebar[open]>summary::after{rotate:180deg}
+
+/* ---------- 10. Phone first ---------- */
+@media (max-width:720px){
+  /* bigger touch targets; 16px text so iOS does not zoom into fields */
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]):not([type=file]),textarea{min-height:48px;font-size:16px}
+  select:not([multiple]):not([size]){min-height:48px!important;font-size:16px!important}
+  textarea{min-height:96px}
+  .btn{min-height:44px}
+  .btn.small{min-height:38px}
+  .field{margin-bottom:16px}
+  .field label,label.field-label{font-size:13px;color:var(--c-text-2);font-weight:500}
+  .panel,.workflow-card,.form-panel,.filters-panel,.pr-surface,.att-card{padding:16px;border-radius:22px}
+  .panel-head{margin-bottom:14px;gap:10px}
+  .page-heading{gap:12px;margin-bottom:16px}
+  .page-heading>.actions,.workflow-header .actions{display:grid;grid-template-columns:1fr 1fr;width:100%;gap:8px}
+  .page-heading>.actions>:only-child,.page-heading>.actions>:last-child:nth-child(odd){grid-column:1/-1}
+  .page-heading>.actions>*{width:100%;justify-content:center;min-height:46px}
+  /* filter rows: fields full width, buttons share a row */
+  .filters{display:flex;flex-wrap:wrap;gap:8px}
+  .filters>:is(input,select,label,.field,div){flex:1 1 100%;min-width:0;width:100%}
+  .filters>:is(.btn,button,.text-link){flex:1 1 calc(50% - 4px);min-height:46px;justify-content:center;white-space:nowrap}
+  .filters>.text-link{display:inline-flex;align-items:center;border:1px solid var(--c-line-2);border-radius:999px;background:#fff;color:var(--c-text);font-weight:600}
+  :is(.filters,.sales-filters,.att-filter-form,.pr-payment-filter,.pr-filter,.report-filter-form,.dashboard-filter:not(.dash-week),.menu-sales-filters,.hpp-filter-form) :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select:not([multiple]):not([size]):not([hidden])){height:46px!important;min-height:46px!important;font-size:16px!important}
+  :is(.filters,.sales-filters,.att-filter-form,.pr-payment-filter,.pr-filter,.report-filter-form,.dashboard-filter:not(.dash-week),.menu-sales-filters,.report-export-actions,.pr-filter-actions) :is(.btn,button,.text-link,.att-button):not(.x){height:46px!important;min-height:46px!important;font-size:14px!important}
+  .att-filter-form{grid-template-columns:1fr!important}
+  /* GET forms are filters: two fields per row */
+  .panel>form[method=get]>.form-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:0 10px}
+  .panel>form[method=get]>.form-grid>.field{grid-column:auto}
+  .panel>form[method=get]>.form-grid>.field:has(input[type=checkbox],textarea){grid-column:1/-1}
+  .panel>form[method=get]>.btn{width:100%}
+  /* tables scroll sideways inside their card instead of stretching the page */
+  .table-wrap{margin-inline:-6px;padding-inline:6px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .table-wrap::-webkit-scrollbar{display:none}
+  .table-wrap th{font-size:12px}
+  .table-wrap td{padding:12px 10px;font-size:14px}
+  /* HPP section picker: a dropdown */
+  .hpp-mobile-nav:not([hidden]){display:flex;width:100%;min-height:50px;padding:0 16px;gap:10px;border:1px solid var(--c-line-2);border-radius:16px;background:#fff;color:var(--c-text);font-size:15px;font-weight:600;box-shadow:var(--shadow)}
+  .hpp-mobile-nav:not([hidden])::after{content:"";width:16px;height:16px;margin-left:auto;background:currentColor;-webkit-mask:var(--chev) center/16px no-repeat;mask:var(--chev) center/16px no-repeat;transition:rotate .22s var(--ease)}
+  .hpp-mobile-nav[aria-expanded=true]{border-color:var(--g);box-shadow:0 0 0 4px rgba(31,138,76,.15)}
+  .hpp-mobile-nav[aria-expanded=true]::after{rotate:180deg;color:var(--g)}
+  .hpp-mobile-nav[aria-expanded=true]+.hpp-nav{display:flex!important;flex-direction:column;gap:2px;margin:-2px 0 16px;padding:6px;border:1px solid var(--c-line);border-radius:20px;background:#fff;box-shadow:var(--shadow-pop)}
+  .hpp-mobile-nav+.hpp-nav>:is(a,.btn){display:flex;justify-content:space-between;align-items:center;width:100%;min-height:48px;padding:0 14px;border-radius:14px!important;background:transparent;color:var(--c-text);font-size:15px;font-weight:500}
+  .hpp-mobile-nav+.hpp-nav>[aria-current]{background:var(--g-soft)!important;color:var(--g-3)!important;font-weight:600}
+  .hpp-mobile-nav+.hpp-nav>[aria-current]::after{content:"";width:16px;height:16px;background:currentColor;-webkit-mask:var(--check) center/16px no-repeat;mask:var(--check) center/16px no-repeat}
+  /* the select list becomes a bottom sheet */
+  @supports (appearance:base-select){
+    select:not([multiple]):not([size])::picker(select){
+      position:fixed;position-area:none;position-try-fallbacks:none;
+      inset:auto 10px calc(10px + env(safe-area-inset-bottom)) 10px;
+      width:auto;min-width:0;max-height:64vh;margin:0;padding:10px;border:0;border-radius:28px;
+      box-shadow:0 0 0 100vmax rgba(17,17,17,.34),0 -12px 40px -12px rgba(17,17,17,.3);
+      translate:0 24px
+    }
+    select:not([multiple]):not([size]):open::picker(select){translate:0 0}
+    @starting-style{select:not([multiple]):not([size]):open::picker(select){opacity:0;translate:0 24px}}
+    select:not([multiple]):not([size]) option{min-height:52px;padding:12px 16px;font-size:16px;border-radius:18px}
+  }
 }
