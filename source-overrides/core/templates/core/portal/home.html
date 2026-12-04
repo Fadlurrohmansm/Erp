@@ -1,0 +1,65 @@
+{% extends 'core/portal/shell.html' %}
+{% load i18n %}
+{% block content %}
+<header class="staff-header">
+  <div><div class="staff-brand"><span class="staff-mark" aria-hidden="true"></span>{{ business.name|default:'Seblak Sayank' }}</div><h1>Absensi</h1></div>
+  <form action="{% url 'employee_portal:logout' %}" method="post">{% csrf_token %}<button type="submit" class="staff-signout">Keluar</button></form>
+</header>
+<section class="staff-hero" aria-labelledby="staff-greeting">
+  <div class="staff-hero-intro">
+    <div>
+    <p class="staff-date">{% language 'id' %}{{ today|date:'l, j F Y' }}{% endlanguage %}</p>
+    <h2 id="staff-greeting">Halo, {{ employee.full_name }}</h2>
+    <p>{{ employee.branch.name }}</p>
+    </div>
+    <div class="staff-clock-art" aria-hidden="true"><div class="staff-clock"><i></i><b></b><em></em></div></div>
+  </div>
+  <div class="staff-hero-action">
+    {% if cutoff %}<p class="staff-hint">Batas hadir tepat waktu: {{ cutoff|time:'H:i' }} WIB.</p>{% endif %}
+    {% if not cutoff and not unavailable %}<p class="staff-hint">Batas hadir saat absen belum diatur. Bonus perlu dinilai oleh owner.</p>{% endif %}
+    {% if unavailable %}
+    <p class="staff-disabled">{{ unavailable }}</p>
+    {% elif record.check_in or check_in %}
+    <p class="staff-complete">Jam masuk sudah tercatat</p>
+    {% if cutoff %}<p class="staff-hint">{% if record.punctual %}Memenuhi bonus tepat waktu.{% else %}Tanpa bonus tepat waktu.{% endif %}</p>{% endif %}
+    {% else %}
+    <form method="post" action="{% url 'employee_portal:check_in' %}" id="staff-check-in">
+      {% csrf_token %}
+      <input type="hidden" name="latitude"><input type="hidden" name="longitude"><input type="hidden" name="accuracy">
+      <button type="submit" class="staff-action">Absen masuk</button>
+      <input type="hidden" name="device_model">
+      <p class="staff-hint">ERP mencatat lokasi dan info perangkat yang dibagikan browser saat absen.</p>
+      <p class="staff-feedback" role="status" aria-live="polite"></p>
+    </form>
+    {% endif %}
+  </div>
+</section>
+<dl class="staff-card staff-today">
+  <div><dt>Jam masuk</dt><dd>{% if record.check_in %}{{ record.check_in|time:'H:i:s' }} <small>WIB</small>{% elif check_in %}{{ check_in.recorded_at|date:'H:i' }} <small>WIB</small>{% else %}—{% endif %}</dd></div>
+  <div><dt>Lokasi absen</dt><dd>{% if check_in %}Tercatat{% else %}—{% endif %}</dd></div>
+</dl>
+<section class="staff-summary" aria-labelledby="staff-summary-title">
+  <div class="staff-summary-heading">
+    <h2 id="staff-summary-title">Ringkasan kehadiran</h2>
+    {% language 'id' %}
+    <p>{% if employee.hire_date <= today %}{{ employee.hire_date|date:'j F Y' }} – {{ today|date:'j F Y' }}{% else %}Mulai kerja {{ employee.hire_date|date:'j F Y' }}{% endif %}</p>
+    {% endlanguage %}
+  </div>
+  <dl class="staff-summary-grid">
+    <div class="staff-card staff-stat">
+      <dt>Total masuk</dt>
+      <dd>{{ attendance_totals.present }} <small>hari</small></dd>
+    </div>
+    <div class="staff-card staff-stat">
+      <dt>Total tidak hadir</dt>
+      <dd>{{ attendance_totals.not_present }} <small>hari</small><small class="staff-stat-note">Libur jatah, sakit, izin</small></dd>
+    </div>
+    <div class="staff-card staff-stat staff-stat-tenure">
+      <dt>Lama bekerja</dt>
+      <dd>{{ employee.tenure }}</dd>
+    </div>
+  </dl>
+</section>
+{% if pos_url %}<a class="staff-card" href="{{ pos_url }}" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;color:inherit;text-decoration:none"><span><strong>Sayank POS</strong><br><small>Aplikasi kasir: absen, shift dan penjualan</small></span><span aria-hidden="true">&rarr;</span></a>{% endif %}
+{% include 'core/portal/install.html' %}
+{% endblock %}

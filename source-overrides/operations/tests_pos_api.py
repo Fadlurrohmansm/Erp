@@ -171,7 +171,9 @@ class PosApiTests(PosApiBase):
         device = PosDevice.objects.get(code='SS2')
         self.assertEqual(device.token_hash, hash_token(token))
         self.assertContains(res, token)
-        self.assertNotContains(self.client.get(reverse('business_settings')), token)
+        settings_page = self.client.get(reverse('business_settings'))
+        self.assertNotContains(settings_page, token)
+        self.assertContains(settings_page, 'Buka Sayank POS')
         self.assertEqual(self.client.get(reverse('api_pos_ping'), **self.auth(token)).status_code, 200)
 
 

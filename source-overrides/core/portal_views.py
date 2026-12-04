@@ -68,6 +68,7 @@ def home(request):
     elif record and record.status not in ('present', 'late'):
         unavailable = f'Status hari ini: {record.get_status_display()}. Hubungi owner jika perlu dikoreksi.'
 
+    from operations.pos_api import pos_app_url
     response = render(request, 'core/portal/home.html', {
         'employee': employee,
         'today': today,
@@ -76,6 +77,7 @@ def home(request):
         'cutoff': cutoff,
         'unavailable': unavailable,
         'attendance_totals': attendance_totals,
+        'pos_url': pos_app_url(),
     })
     response['Permissions-Policy'] = 'geolocation=(self)'
     return response

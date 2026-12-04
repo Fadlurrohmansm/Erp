@@ -357,6 +357,7 @@ def business_settings(request):
         messages.success(request,'Pengaturan usaha dan kanal diperbarui.')
         return redirect('business_settings')
     from .models import PosDevice, PosEvent
+    from .pos_api import pos_app_url
     pos = {}
     if request.user.is_superuser:
         devices = PosDevice.objects.filter(branch=request.branch)
@@ -364,6 +365,7 @@ def business_settings(request):
             'pos_devices': devices,
             'pos_new_token': request.session.pop('pos_new_token', None),
             'pos_rejected': PosEvent.objects.filter(device__in=devices, status='rejected').select_related('device')[:10],
+            'pos_app_url': pos_app_url(),
         }
     return render(request,'operations/settings.html',{'form':form,'channels':channels,**pos})
 

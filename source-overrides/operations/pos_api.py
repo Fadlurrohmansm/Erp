@@ -43,6 +43,11 @@ CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
 
 # ---------- helpers ----------
 
+def pos_app_url():
+    """Where the Sayank POS web app lives, for links from the ERP and the employee portal."""
+    return os.environ.get('ERP_POS_URL', 'https://seblaksayankpos.pages.dev').strip()
+
+
 def hash_token(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
