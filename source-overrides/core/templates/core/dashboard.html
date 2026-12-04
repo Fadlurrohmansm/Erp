@@ -4,44 +4,95 @@
 {% block body_class %}erp-overview{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="{% static 'core/dashboard.css' %}?v=2">{% endblock %}
 {% block content %}
-<div class="dash">
+<div class="dash dash-v3">
   <header class="dash-heading dashboard-heading">
     <div class="dash-greeting">
-      <span class="dash-avatar" aria-hidden="true">{{ user.username|first|upper }}</span>
-      <div>
-        <p>{{ business.name|default:"Usaha F&B" }}</p>
-        <h1>Ringkasan</h1>
-      </div>
+      <p>{{ business.name|default:"Usaha F&B" }} · Ringkasan</p>
+      <h1>Selamat datang, <span>{{ user.get_short_name|default:user.username|capfirst }}</span></h1>
     </div>
-    <a class="dash-branch" href="#dash-calendar">
-      <svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg>
-      <span>{{ selected_branch.name|default:"Cabang aktif" }}</span>
-    </a>
+    <div class="dash-head-actions">
+      <a class="dash-pill" href="#dash-calendar"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg><span>{{ delivery.date|date:"d M Y" }}</span></a>
+      <a class="dash-pill dash-branch" href="{% url 'branch_list' %}"><svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg><span>{{ selected_branch.name|default:"Cabang aktif" }}</span></a>
+      <a class="dash-pill dash-pill--primary" href="{% url 'sale_create' %}"><span aria-hidden="true">+</span> Rekap penjualan</a>
+    </div>
   </header>
 
-  <div class="dash-grid dash-grid--intro">
-    <section class="dash-hero" aria-label="Total pendapatan bersih tanggal terpilih">
-      <div class="dash-hero-copy">
-        <p class="dash-hero-date"><span class="dash-hero-icon"><svg class="icon" aria-hidden="true"><use href="#i-wallet"/></svg></span>{% if display.today_selected %}Hari ini · {% endif %}{{ delivery.date|date:"d M Y" }}</p>
-        <h2>Pendapatan bersih</h2>
-        <strong class="dash-hero-value">{{ delivery.net|rupiah }}</strong>
-        <p class="dash-hero-caption">Setelah potongan platform, sebelum HPP dan biaya usaha.</p>
-      </div>
-      <div class="dash-hero-ring" style="--share: {{ delivery.online_share|floatformat:'1u' }}%">
-        <div><strong>{{ delivery.online_share|floatformat:0 }}%</strong><span>Omzet online</span></div>
-      </div>
-    </section>
-
-    <div class="dash-daily-metrics">
-      <section class="dash-card dash-metric" aria-label="Total omzet tanggal terpilih">
-        <div class="dash-metric-head"><h2>Omzet bruto</h2><span class="dash-icon dash-icon--peach"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg></span></div>
-        <strong>{{ delivery.gross|rupiah }}</strong><p>Sebelum potongan</p>
+  <div class="dash-row dash-row--top">
+    <div class="dash-col">
+      <section class="dash-card dash-goal" aria-label="Total pendapatan bersih tanggal terpilih">
+        <div class="dash-card-head"><div><h2>Pendapatan bersih</h2><p class="dash-label">{% if display.today_selected %}Hari ini · {% endif %}{{ delivery.date|date:"d M Y" }}</p></div><a class="dash-round" href="{% url 'reports' %}?month={{ month_value }}" aria-label="Buka laporan keuangan"><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
+        <div class="dash-hero">
+          <div class="dash-hero-top"><span>{{ business.name|default:"Usaha F&B" }}</span><span class="dash-hero-ring" style="--share: {{ delivery.online_share|floatformat:'1u' }}%" title="{{ delivery.online_share|floatformat:0 }}% omzet online"><i></i></span></div>
+          <small>Setelah potongan platform</small>
+          <strong class="dash-hero-value">{{ delivery.net|rupiah }}</strong>
+          <div class="dash-hero-foot"><span>Online {{ delivery.online_share|floatformat:0 }}% · POS {{ delivery.offline_share|floatformat:0 }}%</span><span>{{ delivery.orders }} pesanan</span></div>
+        </div>
       </section>
-      <section class="dash-card dash-metric">
-        <div class="dash-metric-head"><h2>Pesanan</h2><span class="dash-icon dash-icon--mint"><svg class="icon" aria-hidden="true"><use href="#i-bag"/></svg></span></div>
-        <strong>{{ delivery.orders }}</strong><p>Online dan POS</p>
+      <section class="dash-card dash-mini" aria-label="Total omzet tanggal terpilih">
+        <div><p class="dash-label">Omzet bruto</p><strong>{{ delivery.gross|rupiah }}</strong></div>
+        <span class="dash-chip">{{ delivery.orders }} pesanan</span>
       </section>
     </div>
+
+    <section class="dash-card dash-bars" aria-label="Grafik pendapatan bersih">
+      <input type="radio" name="dash-range" id="dash-range-week" checked>
+      <input type="radio" name="dash-range" id="dash-range-month">
+      <div class="dash-card-head">
+        <div class="dash-title-icon"><span class="dash-icon"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg></span><h2>Pendapatan bersih</h2></div>
+        <div class="dash-seg" role="group" aria-label="Rentang grafik"><label for="dash-range-week">Minggu ini</label><label for="dash-range-month">6 bulan</label></div>
+        <a class="dash-round" href="{% url 'reports' %}?month={{ month_value }}" aria-label="Buka laporan"><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      </div>
+      {% for key, chart in charts.items %}{% if key == 'week' or key == 'months' %}
+      <div class="dash-vbars dash-vbars--{{ key }}">
+        {% if chart.empty %}<p class="dash-empty">Belum ada pendapatan pada rentang ini.</p>{% else %}
+        <ol class="dash-vbars-ticks" aria-hidden="true">{% for t in chart.ticks %}<li>{{ t }}</li>{% endfor %}</ol>
+        <ul class="dash-vbars-plot" aria-label="{% if key == 'week' %}Pendapatan bersih per hari minggu ini{% else %}Pendapatan bersih 6 bulan terakhir{% endif %}">
+          {% for b in chart.bars %}
+          <li class="{% if b.current %}is-current{% endif %}" title="{{ b.title }} · {{ b.value|rupiah }}">
+            <span class="dash-vbar" style="--h: {{ b.height|floatformat:'1u' }}%"><em>{{ b.compact }}</em></span>
+            <small>{{ b.label }}</small>
+            <span class="visually-hidden">{{ b.title }}: {{ b.value|rupiah }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+      </div>
+      {% endif %}{% endfor %}
+    </section>
+
+    <section class="dash-card dash-area" id="dash-penjualan" aria-label="Tren pendapatan bulan ini">
+      <div class="dash-card-head"><div><h2>Statistik penjualan</h2><p class="dash-label">{{ start|date:"F Y" }}</p></div><a class="dash-round" href="{% url 'reports' %}?month={{ month_value }}" aria-label="Buka laporan bulan ini"><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
+      <div class="dash-trend-total"><span>Pendapatan bersih bulanan</span><strong>{{ stats.revenue|rupiah }}</strong></div>
+      {% if charts.area.empty %}
+      <div class="dash-empty">Belum ada data penjualan untuk bulan ini.</div>
+      {% else %}
+      <figure class="dash-areachart">
+        <svg viewBox="0 0 {{ charts.area.width }} {{ charts.area.height }}" preserveAspectRatio="none" role="img" aria-label="Grafik pendapatan bersih harian {{ start|date:'F Y' }}. Angka tersedia di Lihat angka harian.">
+          <defs><linearGradient id="dash-area-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".28"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
+          <path d="{{ charts.area.fill }}" fill="url(#dash-area-fill)"/>
+          <path d="{{ charts.area.line }}" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/>
+          <line x1="{{ charts.area.dot_x }}" x2="{{ charts.area.dot_x }}" y1="{{ charts.area.dot_y }}" y2="{{ charts.area.height }}" stroke="currentColor" stroke-dasharray="3 3" vector-effect="non-scaling-stroke" opacity=".5"/>
+        </svg>
+        <span class="dash-area-dot" style="--x: {{ charts.area.dot_x }}; --y: {{ charts.area.dot_y }}; --w: {{ charts.area.width }}; --hh: {{ charts.area.height }}"><em>{{ charts.area.dot_date|date:"d M" }} · {{ charts.area.dot_value }}</em></span>
+        <figcaption><span>{{ charts.area.first|date:"d M" }}</span><span>{{ charts.area.last|date:"d M" }}</span></figcaption>
+      </figure>
+      {% endif %}
+      {% if stats.daily %}
+      <details class="dash-details">
+        <summary>Lihat angka harian</summary>
+        <div class="table-wrap dash-table"><table>
+          <thead><tr><th>Tanggal</th><th>Pendapatan</th><th>Laba kotor</th></tr></thead>
+          <tbody>{% for d in stats.daily %}<tr><td>{{ d.date|date:"d M" }}</td><td>{{ d.total|rupiah }}</td><td>{{ d.gross_profit|rupiah }}</td></tr>{% endfor %}</tbody>
+        </table></div>
+      </details>
+      {% endif %}
+      <form method="get" class="dashboard-filter dash-form dash-month">
+        <input type="hidden" name="day" value="{{ delivery.date_value }}">
+        <input type="hidden" name="attendance_month" value="{{ attendance_month }}">
+        <input type="month" name="month" value="{{ month_value }}" aria-label="Bulan ringkasan" required>
+        <button class="dash-button">Ganti bulan</button>
+      </form>
+    </section>
   </div>
 
   <section class="dash-card dash-calendar" id="dash-calendar">
@@ -74,45 +125,46 @@
     </details>
   </section>
 
-  <div class="dash-grid dash-grid--analysis">
-    <section class="dash-card dash-trend" id="dash-penjualan">
-      <div class="dash-card-head">
-        <div><p class="dash-label">{{ start|date:"F Y" }}</p><h2>Statistik penjualan</h2></div>
-        <a class="dash-link" href="{% url 'reports' %}?month={{ month_value }}">Laporan <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
-      </div>
-      <div class="dash-trend-total"><span>Pendapatan bersih bulanan</span><strong>{{ stats.revenue|rupiah }}</strong></div>
-      <div class="dash-legend"><span><i></i>Pendapatan</span><span><i></i>Laba kotor</span></div>
-      {% if stats.daily %}
-      <div class="dash-chart" role="img" aria-label="Grafik pendapatan bersih dan laba kotor harian {{ start|date:'F Y' }}. Angka tersedia di bawah.">
-        <div class="dash-chart-axis" style="--zero: {{ display.baseline }}%"></div>
-        {% for bar in display.bars %}
-        <div class="dash-chart-day{% if bar.date == delivery.date %} is-selected{% endif %}" title="{{ bar.date|date:'d M' }}{% if bar.row %} · {{ bar.row.total|rupiah }} pendapatan · {{ bar.row.gross_profit|rupiah }} laba kotor{% else %} · Belum ada data{% endif %}">
-          {% if bar.row %}
-          <span class="dash-bar dash-bar--revenue" style="--top: {{ bar.revenue.top }}%; --size: {{ bar.revenue.height }}%"></span>
-          <span class="dash-bar dash-bar--profit" style="--top: {{ bar.profit.top }}%; --size: {{ bar.profit.height }}%"></span>
-          {% endif %}
-          <small>{% if bar.tick %}{{ bar.date|date:"j" }}{% endif %}</small>
-        </div>
-        {% endfor %}
-      </div>
-      <details class="dash-details">
-        <summary>Lihat angka harian</summary>
-        <div class="table-wrap dash-table"><table>
-          <thead><tr><th>Tanggal</th><th>Pendapatan</th><th>Laba kotor</th></tr></thead>
-          <tbody>{% for d in stats.daily %}<tr><td>{{ d.date|date:"d M" }}</td><td>{{ d.total|rupiah }}</td><td>{{ d.gross_profit|rupiah }}</td></tr>{% endfor %}</tbody>
-        </table></div>
-      </details>
-      {% else %}
-      <div class="dash-empty">Belum ada data penjualan untuk bulan ini.</div>
-      {% endif %}
-      <form method="get" class="dashboard-filter dash-form dash-month">
-        <input type="hidden" name="day" value="{{ delivery.date_value }}">
-        <input type="hidden" name="attendance_month" value="{{ attendance_month }}">
-        <input type="month" name="month" value="{{ month_value }}" aria-label="Bulan ringkasan" required>
-        <button class="dash-button">Ganti bulan</button>
-      </form>
+  <div class="dash-row dash-row--history">
+    <section class="dash-card dash-history">
+      <div class="dash-card-head"><div><h2>Rekap terbaru</h2><p class="dash-label">Penjualan yang terakhir dicatat</p></div><a class="dash-round" href="{% url 'sale_list' %}" aria-label="Buka semua penjualan"><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
+      <div class="table-wrap dash-table"><table>
+        <thead><tr><th>Kanal</th><th>Tanggal</th><th>Pesanan</th><th>Status</th><th class="number">Bersih</th></tr></thead>
+        <tbody>
+          {% for s in recent_sales %}
+          <tr>
+            <td><a class="dash-who" href="{% url 'sale_detail' s.pk %}"><span class="dash-logo" data-channel="{{ s.channel_name }}">{{ s.channel_name|first|upper }}</span><span><strong>{{ s.channel_name }}</strong><small>{{ s.number|default:"" }}</small></span></a></td>
+            <td>{{ s.date|date:"d M Y" }}</td>
+            <td>{{ s.order_count|default:"–" }}</td>
+            <td><span class="dash-status dash-status--{{ s.status }}">{{ s.get_status_display }}</span></td>
+            <td class="number"><strong>{{ s.net_revenue|rupiah }}</strong></td>
+          </tr>
+          {% empty %}<tr><td colspan="5" class="empty">Belum ada rekap.</td></tr>{% endfor %}
+        </tbody>
+      </table></div>
     </section>
 
+    <section class="dash-card dash-credit">
+      <div class="dash-title-icon"><span class="dash-icon"><svg class="icon" aria-hidden="true"><use href="#i-wallet"/></svg></span><div><h2>Laba operasional</h2><p class="dash-label">{{ start|date:"F Y" }} · setelah HPP, biaya dan payroll</p></div></div>
+      <div class="dash-credit-value"><strong {% if stats.profit < 0 %}class="dash-negative"{% endif %}>{{ stats.profit|rupiah }}</strong><span class="dash-chip{% if stats.profit < 0 %} dash-chip--bad{% endif %}">Margin {{ stats.margin|floatformat:1 }}%</span></div>
+      <dl class="dash-breakdown">
+        <div><dt>Pendapatan bersih</dt><dd>{{ stats.revenue|rupiah }}</dd></div>
+        <div><dt>HPP terjual</dt><dd>−{{ stats.cost|rupiah }}</dd></div>
+        <div><dt>Biaya operasional</dt><dd>−{{ stats.expenses|rupiah }}</dd></div>
+        <div><dt>Payroll periode</dt><dd>−{{ stats.payroll|rupiah }}</dd></div>
+      </dl>
+      <div class="dash-team">
+        <div class="dash-card-head"><div><h3>Tim hari ini</h3><p class="dash-label">{{ charts.people_present }} dari {{ charts.people_total }} karyawan sudah hadir</p></div><a class="dash-round" href="{% url 'attendance_list' %}" aria-label="Buka absensi"><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
+        <ul class="dash-faces">
+          {% for p in charts.people %}<li class="{% if p.present %}is-present{% endif %}" title="{{ p.name }} · {% if p.present %}hadir{% else %}belum absen{% endif %}"><span>{{ p.initial }}</span></li>{% endfor %}
+          {% if charts.people_more %}<li class="dash-faces-more"><span>+{{ charts.people_more }}</span></li>{% endif %}
+          {% if not charts.people %}<li class="dash-faces-empty">Belum ada karyawan aktif.</li>{% endif %}
+        </ul>
+      </div>
+    </section>
+  </div>
+
+  <div class="dash-grid dash-grid--analysis">
     <section class="dash-card dash-channel">
       <div class="dash-card-head"><div><p class="dash-label">{{ delivery.date|date:"d M Y" }}</p><h2>Penjualan per kanal</h2></div></div>
       <div class="dash-split">
@@ -135,11 +187,6 @@
         </table></div>
       </details>
     </section>
-  </div>
-
-  {% if stats.estimated_hpp %}<p class="dash-notice">Sebagian HPP masih memakai estimasi. Angka laba dapat berubah.</p>{% endif %}
-
-  <div class="dash-grid dash-grid--analysis">
     <section class="dash-card">
       <div class="dash-card-head"><div><p class="dash-label">{{ start|date:"F Y" }}</p><h2>Ringkasan usaha</h2></div></div>
       <div class="dash-kpis">
@@ -152,16 +199,9 @@
       </div>
       <a class="dash-link dash-inline-link" href="{% url 'payroll_list' %}?paid_month={{ month_value }}">Rincian pembayaran gaji <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
     </section>
-    <section class="dash-card" id="dash-impor">
-      <div class="dash-card-head"><div><p class="dash-label">{{ today|date:"d M Y" }}</p><h2>Aktivitas hari ini</h2></div></div>
-      <div class="dash-trend-total"><span>Pendapatan bersih hari ini</span><strong>{{ stats.today_revenue|rupiah }}</strong></div>
-      <p class="dash-hint">{{ stats.today_orders }} pesanan · {{ stats.today_portions }} porsi tercatat · {{ present_today }} karyawan hadir</p>
-      <div class="dash-actions">
-        <a class="dash-button dash-button--lime" href="{% url 'sale_import' %}">Impor laporan online</a>
-        <a class="dash-button" href="{% url 'pos_import' %}">Impor XLSX Offline</a>
-      </div>
-    </section>
   </div>
+
+  {% if stats.estimated_hpp %}<p class="dash-notice">Sebagian HPP masih memakai estimasi. Angka laba dapat berubah.</p>{% endif %}
 
   <div class="dash-grid dash-grid--analysis">
     <section class="dash-card">
@@ -183,13 +223,14 @@
   </div>
 
   <div class="dash-grid dash-grid--analysis">
-    <section class="dash-card">
-      <div class="dash-card-head"><h2>Rekap terbaru</h2><a class="dash-link" href="{% url 'sale_list' %}">Penjualan <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
-      <ul class="dash-list">
-        {% for s in recent_sales %}
-        <li><div><a href="{% url 'sale_detail' s.pk %}">{{ s.channel_name }}</a><small>{{ s.date|date:"d M Y" }} · {{ s.get_status_display }}</small></div><strong>{{ s.net_revenue|rupiah }}</strong></li>
-        {% empty %}<li>Belum ada rekap.</li>{% endfor %}
-      </ul>
+    <section class="dash-card" id="dash-impor">
+      <div class="dash-card-head"><div><p class="dash-label">{{ today|date:"d M Y" }}</p><h2>Aktivitas hari ini</h2></div></div>
+      <div class="dash-trend-total"><span>Pendapatan bersih hari ini</span><strong>{{ stats.today_revenue|rupiah }}</strong></div>
+      <p class="dash-hint">{{ stats.today_orders }} pesanan · {{ stats.today_portions }} porsi tercatat · {{ present_today }} karyawan hadir</p>
+      <div class="dash-actions">
+        <a class="dash-button dash-button--lime" href="{% url 'sale_import' %}">Impor laporan online</a>
+        <a class="dash-button" href="{% url 'pos_import' %}">Impor XLSX Offline</a>
+      </div>
     </section>
     <section class="dash-card">
       <div class="dash-card-head"><div><p class="dash-label">Nilai stok {{ stats.inventory_value|rupiah }}</p><h2>Pengingat persediaan</h2></div><a class="dash-link" href="{% url 'inventory' %}">Stok <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>

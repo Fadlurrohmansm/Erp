@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="{% block theme_color %}#f3f4ee{% endblock %}">
+  <meta name="theme-color" content="{% block theme_color %}#ececec{% endblock %}">
   <meta name="apple-mobile-web-app-title" content="ERP UMKM">
   <link rel="manifest" href="{% url 'employee_portal:manifest' %}">
   <link rel="apple-touch-icon" href="{% static 'core/icons/erp-umkm-192.png' %}">
@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="{% static 'core/employee-portal.css' %}?v=4">
   {% block extra_head %}{% endblock %}
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="{% static 'core/visual.css' %}?v=1">
+  <link rel="stylesheet" href="{% static 'core/visual.css' %}?v=2">
   <script src="{% static 'core/employee-portal.js' %}?v=3" defer data-employee-worker="{% url 'employee_portal:service_worker' %}"></script>
 </head>
 <body class="{% block body_class %}{% endblock %}">

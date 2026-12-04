@@ -21,6 +21,7 @@ from .services import receive_stock, count_stock, post_sale, void_sale, post_dai
 from .forms import DailyRecapForm
 from .reporting import period, summary, delivery_daily, recorded_portions
 from .dashboard_display import dashboard_display
+from .dashboard_charts import dashboard_charts
 
 
 def page(request, objects, size=20):
@@ -91,7 +92,12 @@ def dashboard(request):
     data.update(today_revenue=today_totals['revenue'] or 0, today_orders=today_totals['orders'] or 0)
     delivery = delivery_daily(request.GET.get('day'))
     display = dashboard_display(delivery['date'], today, start, end, data['daily'])
-    return render(request,'core/dashboard.html', {'salary_paid':salary_paid,'attendance_rows':rows,'attendance_month':att_month,'stats':data,'delivery':delivery,'display':display,'month_value':start.strftime('%Y-%m'),'start':start,'recent_sales':Sale.objects.select_related('channel')[:5], 'low_stock':Ingredient.objects.filter(active=True,stock__lte=F('minimum_stock'))[:6], 'active_employees':sum(employee.status == 'active' for employee in employees), 'present_today':Attendance.objects.filter(date=today,status__in=['present','late']).count(), 'today':today})
+    present_ids = set(Attendance.objects.filter(date=today, status__in=['present','late']).values_list('employee_id', flat=True))
+    charts = dashboard_charts(
+        Sale.objects.all(), delivery['date'], [entry['date'] for entry in display['week']],
+        start, end, today, data['daily'], employees, present_ids,
+    )
+    return render(request,'core/dashboard.html', {'charts':charts,'salary_paid':salary_paid,'attendance_rows':rows,'attendance_month':att_month,'stats':data,'delivery':delivery,'display':display,'month_value':start.strftime('%Y-%m'),'start':start,'recent_sales':Sale.objects.select_related('channel')[:5], 'low_stock':Ingredient.objects.filter(active=True,stock__lte=F('minimum_stock'))[:6], 'active_employees':sum(employee.status == 'active' for employee in employees), 'present_today':len(present_ids), 'today':today})
 
 
 @login_required
