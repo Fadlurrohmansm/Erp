@@ -1,6 +1,6 @@
 {% extends 'core/base.html' %}{% load erp %}{% block title %}Penjualan{% endblock %}{% block breadcrumb %}Penjualan{% endblock %}{% block content %}<div class="workflow sales-workflow sales-list-workflow">
 <header class="workflow-header">
-  <div class="sales-title"><p class="eyebrow">{{ selected_branch.name|default:business.name }}</p><h1>Penjualan</h1><p class="subtext">Rekap transaksi online dan Offline POS · <a class="text-link" href="{% url 'menu_sales' %}">Analisis menu terjual</a></p></div>
+  <div class="sales-title"><p class="eyebrow">{{ selected_branch.name|default:business.name }}</p><h1>Penjualan</h1><p class="subtext">Rekap transaksi online dan Offline POS · <a class="text-link" href="{% url 'daily_report' %}">Laporan harian</a> · <a class="text-link" href="{% url 'menu_sales' %}">Analisis menu terjual</a></p></div>
   <div class="workflow-actions sales-quick-actions">
     <a class="btn secondary" href="{% url 'pos_import' %}">HPP dari XLSX POS</a>
     <a class="btn secondary" href="{% url 'sale_import' %}">Impor CSV / PDF</a>

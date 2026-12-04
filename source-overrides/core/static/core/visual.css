@@ -669,3 +669,43 @@ body .sidebar.sidebar :is(.branch-picker label,.branch-add,.brand small){font-si
 .mobile-dock>:is(a,button).active{flex-grow:1;padding:0 10px}
 .mobile-dock>:is(a,button).active>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (prefers-reduced-motion:reduce){.mobile-dock>:is(a,button){transition:none}}
+
+/* ---------- 14. Laporan harian ----------
+   One day of money in, cashier shifts, menu sold, voids and cash. Reuses the dashboard cards. */
+.day-report .dash-heading{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
+.day-nav{display:flex;align-items:center;gap:8px}
+.day-nav .dash-round .icon{transform:none}
+.day-nav .dash-round .day-nav-back{transform:rotate(180deg)}
+.day-nav .dash-round.is-disabled{opacity:.35;pointer-events:none}
+.day-nav-form{display:flex;align-items:center;gap:8px}
+.day-nav-form input[type=date]{height:40px;min-height:40px;border-radius:999px;padding:0 14px;font:inherit;font-size:14px;background:#fff;border:1px solid var(--c-line-2);color:var(--c-text)}
+.day-nav-form .dash-pill{height:40px;cursor:pointer;border:0}
+.day-split{margin-top:14px}
+.day-row-note{margin:4px 0 0;font-size:13px;color:var(--c-text-3)}
+.day-total{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-top:14px;padding-top:14px;border-top:1px solid var(--c-line);font-size:14px;color:var(--c-text-2)}
+.day-total strong{font-size:18px;color:var(--c-text);font-variant-numeric:tabular-nums}
+.day-shifts{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.day-shift{background:var(--c-fill);border-radius:20px;padding:14px 16px}
+.day-shift-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.day-shift-head strong{display:block;font-size:15px}
+.day-shift-head small{display:block;font-size:13px;color:var(--c-text-3)}
+.day-shift-figures{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:12px 0 0}
+.day-shift-figures div{min-width:0}
+.day-shift-figures dt{font-size:13px;color:var(--c-text-3)}
+.day-shift-figures dd{margin:2px 0 0;font-weight:600;font-variant-numeric:tabular-nums}
+.day-shift-figures dd small{display:block;font-weight:400;font-size:13px;color:var(--c-text-3)}
+.day-menu{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.day-menu li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:baseline;column-gap:12px;row-gap:6px}
+.day-menu li>div strong{display:block;font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.day-menu li>div small{display:block;font-size:13px;color:var(--c-text-3)}
+.day-menu .day-qty{font-weight:600;font-variant-numeric:tabular-nums}
+.day-menu .day-amount{min-width:84px;text-align:right;color:var(--c-text-2);font-variant-numeric:tabular-nums}
+.day-menu .dash-track{grid-column:1/-1}
+.day-menu--extra{margin-top:12px}
+@media (max-width:640px){
+  .day-report .dash-heading{align-items:stretch}
+  .day-nav{width:100%}
+  .day-nav-form{flex:1}
+  .day-nav-form input[type=date]{flex:1;min-width:0}
+  .day-shift-figures{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

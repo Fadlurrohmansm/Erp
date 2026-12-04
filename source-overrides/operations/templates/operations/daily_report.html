@@ -1,0 +1,125 @@
+{% extends "core/base.html" %}
+{% load static erp %}
+{% block title %}Laporan harian{% endblock %}
+{% block breadcrumb %}Laporan harian{% endblock %}
+{% block body_class %}erp-overview{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'core/dashboard.css' %}?v=2">{% endblock %}
+{% block content %}
+<div class="dash dash-v3 day-report">
+  <header class="dash-heading">
+    <div class="dash-greeting">
+      <p>{{ selected_branch.name|default:business.name }} · Penjualan</p>
+      <h1>Laporan harian</h1>
+    </div>
+    <nav class="day-nav" aria-label="Pilih tanggal">
+      <a class="dash-round" href="?day={{ prev_day }}" aria-label="Hari sebelumnya" rel="prev"><svg class="icon day-nav-back" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      <form method="get" class="day-nav-form">
+        <label class="visually-hidden" for="day-pick">Tanggal</label>
+        <input id="day-pick" type="date" name="day" value="{{ day_value }}" max="{% now 'Y-m-d' %}">
+        <button class="dash-pill" type="submit">Lihat</button>
+      </form>
+      {% if next_day %}<a class="dash-round" href="?day={{ next_day }}" aria-label="Hari berikutnya" rel="next"><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>{% else %}<span class="dash-round is-disabled" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></span>{% endif %}
+    </nav>
+  </header>
+
+  <div class="dash-grid dash-grid--analysis">
+    <section class="dash-card dash-goal" aria-label="Total uang masuk">
+      <div class="dash-card-head"><div><h2>Uang masuk</h2><p class="dash-label">{% if is_today %}Hari ini · {% endif %}{{ day_label }}</p></div></div>
+      <div class="dash-hero">
+        <div class="dash-hero-top"><span>Total masuk</span></div>
+        <small>Tunai, QRIS dan online, setelah potongan platform</small>
+        <strong class="dash-hero-value">{{ money.total|rupiah }}</strong>
+        <div class="dash-hero-foot"><span>{{ money.orders }} pesanan</span><span>Bruto {{ money.gross|rupiah }}</span></div>
+      </div>
+      <div class="dash-split day-split">
+        <div><span>Tunai di laci</span><strong>{{ money.cash|rupiah }}</strong><small>Dari POS outlet</small></div>
+        <div><span>Non-tunai</span><strong>{{ money.noncash|rupiah }}</strong><small>QRIS + Grab + GoFood + Shopee</small></div>
+      </div>
+    </section>
+
+    <section class="dash-card dash-channel" aria-label="Uang masuk per sumber">
+      <div class="dash-card-head"><div><p class="dash-label">Tunai, QRIS dan platform</p><h2>Per sumber</h2></div><a class="dash-link" href="{% url 'dashboard' %}?day={{ day_value }}">Dashboard <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
+      {% for r in money.rows %}
+      <div class="dash-channel-row">
+        <div><span><i style="--channel: {{ r.color }}"></i>{{ r.name }}</span><strong>{{ r.amount|rupiah }}</strong><small>{{ r.share|floatformat:0 }}%</small></div>
+        <div class="dash-track" aria-hidden="true"><span style="--amount: {{ r.width }}%; --channel: {{ r.color }}"></span></div>
+        {% if r.online and r.gross %}<p class="day-row-note">{{ r.orders }} pesanan · bruto {{ r.gross|rupiah }} · potongan {{ r.fees|rupiah }}</p>{% endif %}
+      </div>
+      {% endfor %}
+      <div class="day-total"><span>Total QRIS + online</span><strong>{{ money.qris_online|rupiah }}</strong></div>
+      {% if not money.total %}<p class="dash-hint">Belum ada uang masuk yang tercatat pada tanggal ini.</p>{% endif %}
+    </section>
+  </div>
+
+  <section class="dash-card" aria-label="Shift kasir">
+    <div class="dash-card-head"><div><p class="dash-label">Dari Sayank POS</p><h2>Shift kasir</h2></div>{% if shifts %}<span class="dash-chip">{{ shifts|length }} shift</span>{% endif %}</div>
+    {% if shifts %}
+    <ol class="day-shifts">
+      {% for s in shifts %}
+      <li class="day-shift">
+        <div class="day-shift-head">
+          <div><strong>{{ s.cashier }}</strong><small>POS {{ s.device }} · {{ s.opened_at|default:"–" }} – {% if s.closed %}{{ s.closed_at|default:"–" }}{% if s.closed_by and s.closed_by != s.cashier %} · ditutup {{ s.closed_by }}{% endif %}{% else %}sekarang{% endif %}</small></div>
+          {% if not s.closed %}<span class="pill neutral">Berjalan</span>{% elif s.difference == 0 %}<span class="pill">Kas pas</span>{% elif s.difference > 0 %}<span class="pill warn">Lebih {{ s.difference|rupiah }}</span>{% else %}<span class="pill bad">Kurang {{ s.difference|rupiah }}</span>{% endif %}
+        </div>
+        <dl class="day-shift-figures">
+          <div><dt>Modal awal</dt><dd>{{ s.opening_cash|rupiah }}</dd></div>
+          {% if s.closed %}
+          <div><dt>Penjualan</dt><dd>{{ s.sales_total|rupiah }}<small>{{ s.sales_count }} transaksi{% if s.void_count %} · {{ s.void_count }} batal{% endif %}</small></dd></div>
+          <div><dt>Tunai · QRIS</dt><dd>{{ s.cash_sales|rupiah }}<small>QRIS {{ s.qris_sales|rupiah }}</small></dd></div>
+          <div><dt>Kas dihitung</dt><dd>{{ s.counted_cash|rupiah }}<small>Seharusnya {{ s.expected_cash|rupiah }}</small></dd></div>
+          {% else %}
+          <div><dt>Status</dt><dd>Belum ditutup<small>Ringkasan muncul setelah tutup shift</small></dd></div>
+          {% endif %}
+        </dl>
+        {% if s.note %}<p class="day-row-note">Catatan: {{ s.note }}</p>{% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+    {% else %}<p class="dash-hint">Belum ada shift dari POS pada tanggal ini. Shift tercatat setelah HP kasir tersambung ke ERP.</p>{% endif %}
+  </section>
+
+  <div class="dash-grid dash-grid--analysis">
+    <section class="dash-card" aria-label="Menu terjual">
+      <div class="dash-card-head"><div><p class="dash-label">{{ menu.main_qty|floatformat:"-2" }} porsi · {{ menu.extra_qty|floatformat:"-2" }} tambahan</p><h2>Menu terjual</h2></div><a class="dash-link" href="{% url 'menu_sales' %}">Analisis <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
+      {% if menu.main %}
+      <ul class="day-menu">
+        {% for r in menu.main %}
+        <li><div><strong>{{ r.name }}</strong><small>{{ r.channels_text }}</small></div><span class="day-qty">{{ r.quantity|floatformat:"-2" }}×</span><span class="day-amount">{% if r.amount %}{{ r.amount|rupiah }}{% endif %}</span><span class="dash-track" aria-hidden="true"><span style="--amount: {{ r.width }}%; --channel: var(--g, #1f8a4c)"></span></span></li>
+        {% endfor %}
+      </ul>
+      {% else %}<p class="dash-hint">Belum ada menu terjual pada tanggal ini.</p>{% endif %}
+      {% if menu.extra %}
+      <details class="dash-details">
+        <summary>Topping dan tambahan · {{ menu.extra_qty|floatformat:"-2" }}</summary>
+        <ul class="day-menu day-menu--extra">
+          {% for r in menu.extra %}<li><div><strong>{{ r.name }}</strong><small>{{ r.kind_label }}</small></div><span class="day-qty">{{ r.quantity|floatformat:"-2" }}×</span><span class="day-amount">{% if r.amount %}{{ r.amount|rupiah }}{% endif %}</span></li>{% endfor %}
+        </ul>
+      </details>
+      {% endif %}
+      {% if menu.missing %}<p class="dash-hint">{{ menu.missing }} penjualan tanpa rincian menu tidak ikut dihitung.</p>{% endif %}
+    </section>
+
+    <section class="dash-card" aria-label="Pembatalan dan kas POS">
+      <div class="dash-card-head"><div><p class="dash-label">Pembatalan {{ activity.void_total|rupiah }}</p><h2>Pembatalan dan kas</h2></div></div>
+      {% if activity.voids %}
+      <ul class="dash-list">
+        {% for v in activity.voids %}
+        <li><div><a href="{% url 'sale_detail' v.sale.pk %}">{{ v.sale.channel_name }}{% if v.invoice %} · No. {{ v.invoice }}{% endif %}</a><small>{% if v.by %}{{ v.by }} · {% endif %}{% if v.at %}{{ v.at }} · {% endif %}{{ v.reason|default:"Tanpa alasan" }}</small></div><strong>{{ v.amount|rupiah }}</strong></li>
+        {% endfor %}
+      </ul>
+      {% else %}<p class="dash-hint">Tidak ada pembatalan pada tanggal ini.</p>{% endif %}
+      <div class="dash-split day-split">
+        <div><span>Kas masuk</span><strong>{{ activity.cash_in|rupiah }}</strong></div>
+        <div><span>Kas keluar</span><strong>{{ activity.cash_out|rupiah }}</strong></div>
+      </div>
+      {% if activity.cash %}
+      <ul class="dash-list">
+        {% for c in activity.cash %}
+        <li><div><strong>{{ c.reason|default:"Kas" }}</strong><small>{% if c.by %}{{ c.by }} · {% endif %}{{ c.at }}{% if c.note %} · {{ c.note }}{% endif %}</small></div><strong class="{% if not c.in %}dash-negative{% endif %}">{% if c.in %}+{% else %}−{% endif %}{{ c.amount|rupiah }}</strong></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

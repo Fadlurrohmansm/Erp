@@ -1,0 +1,99 @@
+from datetime import timedelta
+from decimal import Decimal
+from unittest import mock
+
+from django.urls import reverse
+from django.utils import timezone
+
+from .models import Channel, Sale
+from .tests_pos_api import CASH_ID, SALE_ID, PosApiBase
+
+
+class DailyReportTests(PosApiBase):
+    """Laporan harian: one day of POS and platform money, shifts, menu and voids."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.owner)
+        self.push = mock.patch('core.attendance_notifications.send_owner_push')
+        self.push.start()
+        self.addCleanup(self.push.stop)
+        self.day = timezone.localdate()
+
+    def online(self, name, gross, net, orders=1):
+        channel, _ = Channel.objects.get_or_create(name=name)
+        Sale.objects.create(date=self.day, channel=channel, channel_name=name, subtotal=gross, net_revenue=net,
+                            order_count=orders, created_by=self.owner)
+
+    def report(self, day=None):
+        res = self.client.get(reverse('daily_report'), {'day': (day or self.day).isoformat()})
+        self.assertEqual(res.status_code, 200)
+        return res
+
+    def test_money_by_source(self):
+        self.post_event('sale.created', self.sale_payload())  # Rp20.000 cash + Rp18.000 QRIS
+        self.online('GrabFood', 100000, 80000, orders=3)
+        self.online('GoFood', 50000, 40000)
+        money = self.report().context['money']
+        rows = {r['key']: r for r in money['rows']}
+        self.assertEqual(rows['cash']['amount'], Decimal('20000'))
+        self.assertEqual(rows['qris']['amount'], Decimal('18000'))
+        self.assertEqual((rows['grabfood']['amount'], rows['grabfood']['fees']), (Decimal('80000'), Decimal('20000')))
+        self.assertEqual(rows['shopeefood']['amount'], 0)
+        self.assertEqual(money['total'], Decimal('158000'))
+        self.assertEqual(money['cash'], Decimal('20000'))
+        self.assertEqual(money['noncash'], Decimal('138000'))
+        self.assertEqual(money['online_net'], Decimal('120000'))
+
+    def test_shift_pairs_open_and_close(self):
+        self.post_event('shift.opened', {'id': 'S1', 'openedAt': f'{self.when[:10]}T08:02:00+07:00',
+                                         'openingCash': 200000, 'cashier': {'id': 'u1', 'name': 'Rahman'}})
+        self.post_event('shift.closed', {'id': 'S1', 'closedBy': {'id': 'u1', 'name': 'Rahman'},
+                                         'closedAt': f'{self.when[:10]}T21:30:00+07:00', 'salesTotal': 1250000,
+                                         'salesCount': 34, 'cashSales': 700000, 'qrisSales': 550000,
+                                         'voidCount': 1, 'expectedCash': 900000, 'countedCash': 898000,
+                                         'difference': -2000})
+        self.post_event('shift.opened', {'id': 'S2', 'openedAt': f'{self.when[:10]}T22:00:00+07:00',
+                                         'openingCash': 100000, 'cashier': {'id': 'u2', 'name': 'Sari'}})
+        res = self.report()
+        first, second = res.context['shifts']
+        self.assertEqual((first['cashier'], first['opened_at'], first['closed_at']), ('Rahman', '08.02', '21.30'))
+        self.assertEqual(first['difference'], Decimal('-2000'))
+        self.assertFalse(second['closed'])
+        self.assertContains(res, 'Kurang')
+        self.assertContains(res, 'Berjalan')
+
+    def test_voids_with_reason_and_cash_movements(self):
+        self.post_event('sale.created', self.sale_payload())
+        self.post_event('sale.voided', {'id': SALE_ID, 'invoiceNo': 'SS1-261202-0042', 'total': 38000,
+                                        'voidedBy': {'id': 'u1', 'name': 'Rahman', 'role': 'cashier'},
+                                        'reason': 'Pesanan batal: pelanggan pergi'})
+        self.post_event('cash.movement', {'id': CASH_ID, 'type': 'out', 'reason': 'Beli gas', 'amount': 25000,
+                                          'occurredAt': self.when, 'user': {'id': 'u1', 'name': 'Rahman'}})
+        res = self.report()
+        activity = res.context['activity']
+        (void,) = activity['voids']
+        self.assertEqual((void['by'], void['invoice'], void['amount']), ('Rahman', '0042', Decimal('38000')))
+        self.assertEqual(activity['cash_out'], Decimal('25000'))
+        self.assertEqual(res.context['money']['total'], 0)  # a void counts nowhere
+        self.assertContains(res, 'Pesanan batal: pelanggan pergi')
+        self.assertContains(res, 'Beli gas')
+
+    def test_menu_sold(self):
+        self.post_event('sale.created', self.sale_payload())
+        menu = self.report().context['menu']
+        self.assertEqual([(r['name'], r['quantity']) for r in menu['main']], [('Seblak Cinta', 2)])
+        self.assertIn('Telor', [r['name'] for r in menu['extra']])
+
+    def test_other_days_and_bad_input(self):
+        self.post_event('sale.created', self.sale_payload())
+        yesterday = self.report(self.day - timedelta(days=1))
+        self.assertEqual(yesterday.context['money']['total'], 0)
+        self.assertEqual(yesterday.context['next_day'], self.day.isoformat())
+        today = self.client.get(reverse('daily_report'), {'day': 'nonsense'})
+        self.assertEqual(today.context['day'], self.day)
+        self.assertIsNone(today.context['next_day'])
+
+    def test_needs_login(self):
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse('daily_report')).status_code, 302)

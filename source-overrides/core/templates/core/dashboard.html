@@ -166,7 +166,7 @@
 
   <div class="dash-grid dash-grid--analysis">
     <section class="dash-card dash-channel">
-      <div class="dash-card-head"><div><p class="dash-label">{{ delivery.date|date:"d M Y" }}</p><h2>Penjualan per kanal</h2></div></div>
+      <div class="dash-card-head"><div><p class="dash-label">{{ delivery.date|date:"d M Y" }}</p><h2>Penjualan per kanal</h2></div><a class="dash-link" href="{% url 'daily_report' %}?day={{ delivery.date_value }}">Laporan harian <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
       <div class="dash-split">
         <div><span>Online</span><strong>{{ delivery.online|rupiah }}</strong><small>{{ delivery.online_orders }} pesanan · {{ delivery.online_share|floatformat:1 }}%</small></div>
         <div><span>POS outlet</span><strong>{{ delivery.offline|rupiah }}</strong><small>{{ delivery.offline_share|floatformat:1 }}% dari omzet</small></div>
