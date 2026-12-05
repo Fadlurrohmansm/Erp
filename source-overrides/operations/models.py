@@ -378,6 +378,15 @@ class PosDevice(models.Model):
         return f'{self.code} ({self.branch})'
 
 
+class PosPushSubscription(models.Model):
+    """A Sayank POS phone that accepted notifications; it gets the "absen & mulai shift" reminder."""
+    device = models.ForeignKey(PosDevice, on_delete=models.CASCADE, related_name='push_subscriptions')
+    endpoint = models.URLField(max_length=800, unique=True)
+    p256dh = models.CharField(max_length=100)
+    auth = models.CharField(max_length=100)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
 class PosEvent(models.Model):
     """Every event a POS sent, keyed by its idempotency key: replay protection and an audit trail."""
     STATUS_CHOICES = [('done', 'Diproses'), ('rejected', 'Ditolak')]

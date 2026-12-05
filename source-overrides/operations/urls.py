@@ -35,6 +35,7 @@ urlpatterns = [
     path('api/impor-pesanan/',platform_api.import_platform_orders,name='api_import_platform_orders'),
     # Sayank POS (no trailing slash: the POS calls these exact paths, POST must not be redirected)
     path('api/pos/ping',pos_api.ping,name='api_pos_ping'),
+    path('api/pos/push',pos_api.push_subscription,name='api_pos_push'),
     path('api/pos/catalog',pos_api.catalog,name='api_pos_catalog'),
     path('api/pos/employees',pos_api.employees,name='api_pos_employees'),
     path('api/pos/attendance-summary',pos_api.attendance_summary,name='api_pos_attendance_summary'),

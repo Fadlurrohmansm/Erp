@@ -37,6 +37,12 @@ class PortalLogoutView(LogoutView):
     next_page = reverse_lazy('employee_portal:login')
 
 
+def _push_key():
+    from django.conf import settings
+    from .attendance_notifications import push_configured
+    return settings.ERP_PUSH_PUBLIC_KEY if push_configured() else ''
+
+
 def _attendance(employee_id, day):
     return Attendance._base_manager.filter(employee_id=employee_id, date=day)
 
@@ -81,6 +87,7 @@ def home(request):
         'unavailable': unavailable,
         'attendance_totals': attendance_totals,
         'pos_url': pos_app_url(),
+        'push_key': _push_key(),
     })
     response['Permissions-Policy'] = 'geolocation=(self)'
     return response

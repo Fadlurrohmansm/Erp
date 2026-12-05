@@ -1,6 +1,6 @@
 {% extends 'core/portal/shell.html' %}
 {% load i18n static %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'core/portal-leave.css' %}?v=1">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'core/portal-leave.css' %}?v=2"><script src="{% static 'core/portal-push.js' %}?v=1" defer></script>{% endblock %}
 {% block content %}
 <header class="staff-header">
   <div><div class="staff-brand"><span class="staff-mark" aria-hidden="true"></span>{{ business.name|default:'Seblak Sayank' }}</div><h1>Absensi</h1></div>
@@ -39,6 +39,16 @@
   <div><dt>Jam masuk</dt><dd>{% if record.check_in %}{{ record.check_in|time:'H:i:s' }} <small>WIB</small>{% elif check_in %}{{ check_in.recorded_at|date:'H:i' }} <small>WIB</small>{% else %}—{% endif %}</dd></div>
   <div><dt>Lokasi absen</dt><dd>{% if check_in %}Tercatat{% else %}—{% endif %}</dd></div>
 </dl>
+{% if push_key %}
+<section class="staff-card staff-remind" data-portal-push="{% url 'employee_portal:push' %}" data-key="{{ push_key }}" data-worker="{% url 'employee_portal:service_worker' %}" aria-labelledby="staff-remind-title" hidden>
+  {% csrf_token %}
+  <div class="staff-remind-text">
+    <h2 id="staff-remind-title">Pengingat absen</h2>
+    <p data-push-text>Dapat notifikasi sebelum batas hadir kalau belum absen.</p>
+  </div>
+  <button type="button" class="staff-remind-btn" data-push-toggle>Aktifkan</button>
+</section>
+{% endif %}
 <section class="staff-summary" aria-labelledby="staff-summary-title">
   <div class="staff-summary-heading">
     <h2 id="staff-summary-title">Ringkasan kehadiran</h2>

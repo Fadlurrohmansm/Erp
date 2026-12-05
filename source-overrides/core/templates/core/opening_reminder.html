@@ -1,0 +1,93 @@
+{% extends 'core/base.html' %}
+{% load static i18n %}
+{% block title %}Pengingat buka toko{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'core/reminder.css' %}?v=1">{% endblock %}
+{% block content %}{% language 'id' %}
+<div class="rm-page">
+  <header class="rm-head">
+    <div class="rm-head-text">
+      <p class="rm-meta">{{ selected_branch.name }}</p>
+      <h1>Pengingat buka toko</h1>
+      <p class="rm-meta">Notifikasi "absen & mulai shift" sebelum batas hadir. HP kasir (Sayank POS) dan HP karyawan yang belum absen menerimanya.</p>
+    </div>
+    <nav class="rm-shortcuts" aria-label="Absensi">
+      <a class="rm-chip" href="{% url 'attendance_cutoff' %}">Batas hadir</a>
+      <a class="rm-chip" href="{% url 'attendance_list' %}">Absensi</a>
+    </nav>
+  </header>
+
+  {% if not push_ready %}<p class="rm-warn">Notifikasi HP belum dikonfigurasi di server ERP, jadi pengingat belum bisa terkirim.</p>{% endif %}
+
+  <div class="rm-top">
+    <form method="post" class="rm-card rm-form">
+      {% csrf_token %}
+      {% if selected_branch %}<input type="hidden" name="_branch_id" value="{{ selected_branch.pk }}">{% endif %}
+      <h2>Kapan dikirim</h2>
+      <fieldset class="rm-options">
+        <legend class="rm-sr">Kirim pengingat</legend>
+        {% for radio in form.minutes_before %}
+        <label class="rm-option">{{ radio.tag }}<span>{{ radio.choice_label }}</span></label>
+        {% endfor %}
+      </fieldset>
+      {{ form.minutes_before.errors }}
+      <button type="submit" class="btn rm-save">Simpan</button>
+    </form>
+
+    <section class="rm-card rm-week" aria-labelledby="rm-week-title">
+      <h2 id="rm-week-title">Jadwal minggu ini</h2>
+      <ul class="rm-days">
+        {% for d in week %}
+        <li class="{% if d.today %}is-today{% endif %}">
+          <span class="rm-day">{{ d.name }}{% if d.today %} <small>hari ini</small>{% endif %}</span>
+          {% if d.cutoff %}
+          <span class="rm-send">{% if d.send %}{{ d.send|time:'H.i' }}{% else %}Mati{% endif %}</span>
+          <span class="rm-meta">buka {{ d.cutoff|time:'H.i' }}</span>
+          {% else %}
+          <span class="rm-send is-none">Tanpa batas hadir</span><span></span>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      <p class="rm-meta">Jam buka mengikuti <a class="rm-link" href="{% url 'attendance_cutoff' %}">Batas hadir</a>. Hari tanpa batas hadir tidak dikirimi pengingat.</p>
+    </section>
+  </div>
+
+  <section class="rm-card" aria-labelledby="rm-who-title">
+    <div class="rm-card-head">
+      <h2 id="rm-who-title">Penerima</h2>
+      <form method="post">
+        {% csrf_token %}
+        {% if selected_branch %}<input type="hidden" name="_branch_id" value="{{ selected_branch.pk }}">{% endif %}
+        <button type="submit" name="action" value="test" class="rm-ghost">Kirim uji ke HP kasir</button>
+      </form>
+    </div>
+    <div class="rm-who">
+      <div>
+        <p class="rm-label">HP kasir</p>
+        {% if devices %}
+        <ul class="rm-list">
+          {% for d in devices %}<li><span>{{ d.device.code }}{% if d.device.name %} · {{ d.device.name }}{% endif %}</span><span class="rm-state{% if d.on %} is-on{% endif %}">{% if d.on %}Aktif{% else %}Belum aktif{% endif %}</span></li>{% endfor %}
+        </ul>
+        {% else %}
+        <p class="rm-meta">Belum ada perangkat POS di cabang ini.</p>
+        {% endif %}
+        <p class="rm-meta">Aktifkan di Sayank POS: Pengaturan › Sinkron ERP › Pengingat buka toko.</p>
+      </div>
+      <div>
+        <p class="rm-label">HP karyawan</p>
+        <p class="rm-big">{{ phone_count }} <small>dari {{ staff_count }} karyawan</small></p>
+        <p class="rm-meta">Karyawan mengaktifkan sendiri di portal absensi ({{ portal_count }} punya akun portal). Yang sudah absen, libur, izin atau sakit tidak dikirimi.</p>
+      </div>
+    </div>
+  </section>
+
+  {% if logs %}
+  <section class="rm-card" aria-labelledby="rm-log-title">
+    <h2 id="rm-log-title">Terakhir dikirim</h2>
+    <ul class="rm-list rm-log">
+      {% for l in logs %}<li><span>{{ l.sent_at|date:'D, j M · H.i' }}{% if l.test %} <small>uji</small>{% endif %}</span><span class="rm-meta">{{ l.pos_devices }} HP kasir{% if not l.test %} · {{ l.employees }} karyawan{% endif %}</span></li>{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+</div>
+{% endlanguage %}{% endblock %}

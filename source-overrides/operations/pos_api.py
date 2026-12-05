@@ -134,7 +134,41 @@ def pos_endpoint(*methods):
 
 @pos_endpoint('GET')
 def ping(request, device):
-    return reply(ok=True, branch=device.branch.name, device=device.code, serverTime=timezone.localtime().isoformat())
+    from core.attendance_notifications import push_configured
+    from django.conf import settings as conf
+    return reply(ok=True, branch=device.branch.name, device=device.code, serverTime=timezone.localtime().isoformat(),
+                 pushKey=conf.ERP_PUSH_PUBLIC_KEY if push_configured() else '')
+
+
+@pos_endpoint('POST')
+def push_subscription(request, device):
+    """The POS phone turns the "absen & mulai shift" reminder on ({endpoint, keys}) or off ({endpoint, remove})."""
+    from core.attendance_notifications import push_configured, valid_endpoint, valid_key
+    from .models import PosPushSubscription
+    if len(request.body) > 4096:
+        return reply(400, ok=False, message='Data perangkat terlalu besar.')
+    try:
+        data = json.loads(request.body)
+    except ValueError:
+        return reply(400, ok=False, message='Data perangkat tidak valid.')
+    if not isinstance(data, dict) or not valid_endpoint(data.get('endpoint')):
+        return reply(400, ok=False, message='Layanan notifikasi browser ini belum didukung.')
+    endpoint = data['endpoint']
+    if data.get('remove') is True:
+        PosPushSubscription.objects.filter(device=device, endpoint=endpoint).delete()
+        return reply(ok=True, subscribed=False)
+    keys = data.get('keys')
+    if not isinstance(keys, dict) or not valid_key(keys.get('p256dh'), 65, b'') or not valid_key(keys.get('auth'), 16):
+        return reply(400, ok=False, message='Kunci notifikasi browser tidak valid.')
+    if not push_configured():
+        return reply(503, ok=False, message='Notifikasi HP belum tersedia di ERP.')
+    with transaction.atomic():
+        PosDevice.objects.select_for_update().filter(pk=device.pk).first()
+        if PosPushSubscription.objects.filter(device=device).exclude(endpoint=endpoint).count() >= 3:
+            PosPushSubscription.objects.filter(device=device).exclude(endpoint=endpoint).order_by('created_at').first().delete()
+        PosPushSubscription.objects.update_or_create(
+            endpoint=endpoint, defaults={'device': device, 'p256dh': keys['p256dh'], 'auth': keys['auth']})
+    return reply(ok=True, subscribed=True)
 
 
 @pos_endpoint('GET')

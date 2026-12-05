@@ -15,6 +15,7 @@
       <a class="ab-chip" href="{% url 'day_off_schedule' %}">Jadwal libur</a>
       {% if request.user.is_superuser %}
         <a class="ab-chip" href="{% url 'attendance_cutoff' %}">Batas hadir</a>
+        <a class="ab-chip" href="{% url 'opening_reminder' %}">Pengingat buka</a>
         <a class="ab-chip" href="{% url 'attendance_notifications' %}">Notifikasi absensi</a>
       {% endif %}
       <a class="ab-chip" href="{% url 'employee_list' %}">Karyawan</a>

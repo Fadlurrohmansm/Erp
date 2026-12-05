@@ -414,6 +414,7 @@ class EmployeeBranchAccess(models.Model):
 
 from .portal_models import AttendancePushSubscription, EmployeeCheckIn, EmployeePortalAccount
 from .leave_models import LeaveRequest
+from .reminder_models import OpeningReminder, OpeningReminderLog
 
 
 class Kasbon(BranchScopedModel):

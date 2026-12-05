@@ -142,6 +142,40 @@ def attendance_push_subscription(request):
     return JsonResponse({'subscribed': True})
 
 
+@never_cache
+@require_POST
+@login_required(login_url='employee_portal:login')
+def portal_push_subscription(request):
+    """An employee turns the "jangan lupa absen" reminder on or off for the phone they use the portal on."""
+    if not getattr(request, 'portal_account', None):
+        return HttpResponseForbidden()
+    if len(request.body) > 4096:
+        return JsonResponse({'error': 'Data perangkat terlalu besar.'}, status=400)
+    try:
+        data = json.loads(request.body)
+    except ValueError:
+        return JsonResponse({'error': 'Data perangkat tidak valid.'}, status=400)
+    if not isinstance(data, dict) or not valid_endpoint(data.get('endpoint')):
+        return JsonResponse({'error': 'Browser ini belum mendukung notifikasi.'}, status=400)
+    endpoint = data['endpoint']
+    if data.get('remove') is True:
+        AttendancePushSubscription.objects.filter(user=request.user, endpoint=endpoint).delete()
+        return JsonResponse({'subscribed': False})
+    keys = data.get('keys')
+    if not isinstance(keys, dict) or not valid_key(keys.get('p256dh'), 65, b'') or not valid_key(keys.get('auth'), 16):
+        return JsonResponse({'error': 'Kunci notifikasi browser tidak valid.'}, status=400)
+    if not push_configured():
+        return JsonResponse({'error': 'Notifikasi HP belum tersedia.'}, status=503)
+    with transaction.atomic():
+        get_user_model().objects.select_for_update().get(pk=request.user.pk)
+        others = AttendancePushSubscription.objects.filter(user=request.user).exclude(endpoint=endpoint)
+        if others.count() >= 3:
+            others.order_by('pk').first().delete()
+        AttendancePushSubscription.objects.update_or_create(
+            endpoint=endpoint, defaults={'user': request.user, 'p256dh': keys['p256dh'], 'auth': keys['auth']})
+    return JsonResponse({'subscribed': True})
+
+
 def notify_attendance_owner(check_in_id, device_label='', employee_name=''):
     send_owner_push(json.dumps({
         'checkIn': check_in_id,
@@ -153,8 +187,14 @@ def notify_attendance_owner(check_in_id, device_label='', employee_name=''):
 
 def send_owner_push(payload, ttl=3600):
     """Push one JSON payload to every active owner's enabled devices; dead subscriptions are dropped."""
+    push_to(AttendancePushSubscription.objects.filter(user__is_active=True, user__is_superuser=True), payload, ttl)
+
+
+def push_to(subscriptions, payload, ttl=3600):
+    """Push one JSON payload to each subscription in the queryset (any model with endpoint, p256dh and auth).
+    Returns how many were delivered; subscriptions the push service no longer knows are deleted."""
     if not push_configured():
-        return
+        return 0
 
     from pywebpush import WebPushException, webpush
     from requests import RequestException, Session
@@ -164,9 +204,7 @@ def send_owner_push(payload, ttl=3600):
             kwargs['allow_redirects'] = False
             return super().request(*args, **kwargs)
 
-    subscriptions = AttendancePushSubscription.objects.filter(
-        user__is_active=True, user__is_superuser=True,
-    )
+    sent = 0
     with PushSession() as session:
         for device in subscriptions:
             if not valid_endpoint(device.endpoint):
@@ -184,11 +222,13 @@ def send_owner_push(payload, ttl=3600):
                     timeout=2,
                     requests_session=session,
                 )
+                sent += 1
             except WebPushException as exc:
                 status = exc.response.status_code if exc.response is not None else None
                 if status in (404, 410):
-                    subscriptions.filter(pk=device.pk, p256dh=device.p256dh, auth=device.auth).delete()
+                    type(device)._default_manager.filter(pk=device.pk, p256dh=device.p256dh, auth=device.auth).delete()
                 else:
-                    logger.warning('Owner push not sent (%s)', status)
+                    logger.warning('Push not sent (%s)', status)
             except (RequestException, ValueError):
-                logger.warning('Owner push delivery failed')
+                logger.warning('Push delivery failed')
+    return sent

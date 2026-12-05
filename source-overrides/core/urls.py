@@ -7,6 +7,7 @@ from .attendance_rules import attendance_cutoff
 from .portal_views import delete_check_in
 from .kasbon_views import kasbon_list, kasbon_void
 from . import leave_views
+from . import reminder_views
 
 urlpatterns = [
     path('branches/', branch_list, name='branch_list'),
@@ -48,6 +49,7 @@ urlpatterns = [
         
 path("attendance/", views.attendance_list, name="attendance_list"),
 path("attendance/batas-hadir/", attendance_cutoff, name="attendance_cutoff"),
+path("attendance/pengingat/", reminder_views.reminder_settings, name="opening_reminder"),
 path("attendance/notifikasi/", attendance_notifications.attendance_notifications, name="attendance_notifications"),
 path("attendance/notifikasi/perangkat/", attendance_notifications.attendance_push_subscription, name="attendance_push_subscription"),
 path("attendance/notifikasi/<int:check_in_id>/lokasi/", attendance_notifications.attendance_notification_location, name="attendance_notification_location"),

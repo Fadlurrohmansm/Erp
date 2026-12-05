@@ -31,3 +31,14 @@
 .staff-leave-status.is-approved{color:var(--g,#1f8a4c)}
 .staff-leave-status.is-rejected{color:var(--bad,#b42318)}
 .staff-leave-cancel{min-height:44px;padding:0 8px;border:0;background:none;color:var(--c-text-2,#444);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}
+
+/* reminder opt-in */
+.staff-remind{display:flex;align-items:center;justify-content:space-between;gap:12px 16px;flex-wrap:wrap}
+.staff-remind[hidden]{display:none}
+.staff-remind-text{display:grid;gap:2px;min-width:0;flex:1 1 200px}
+.staff-remind h2{margin:0;font-size:15px;font-weight:600}
+.staff-remind p{margin:0;font-size:13px;line-height:1.45;color:var(--c-text-3)}
+.staff-remind-btn{min-height:44px;padding:0 20px;border:0;border-radius:999px;background:var(--g);color:#fff;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.staff-remind-btn:disabled{opacity:.6;cursor:default}
+.staff-remind.is-on .staff-remind-btn{background:var(--c-fill);color:var(--c-text)}
+.staff-remind.is-on h2::after{content:"Aktif";margin-left:8px;padding:1px 8px;border-radius:999px;background:var(--g-soft);color:var(--g);font-size:12px;font-weight:500;vertical-align:1px}
