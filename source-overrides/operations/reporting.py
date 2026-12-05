@@ -57,7 +57,7 @@ def summary(start, end, daily=False):
         month_end=date(start.year,start.month,calendar.monthrange(start.year,start.month)[1])
         payrolls=payrolls.filter(Q(end_date=start)|Q(end_date__isnull=True) if start==month_end else Q(end_date=start))
     # Net salary is a model property; prefetch its bonus rows to avoid one query per slip.
-    totals['payroll'] = sum((payroll.net_salary for payroll in payrolls.order_by().prefetch_related('extras')), ZERO)
+    totals['payroll'] = sum((payroll.salary_cost for payroll in payrolls.order_by().prefetch_related('extras')), ZERO)
     # Selisih stok fisik positif mengurangi biaya; negatif menambah biaya.
     stock_totals = StockMovement.objects.filter(date__range=(start, end), kind__in=['count', 'purchase']).aggregate(
         adjustments=Sum('value', filter=Q(kind='count'), default=ZERO),

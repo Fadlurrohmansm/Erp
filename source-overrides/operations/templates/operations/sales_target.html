@@ -1,0 +1,61 @@
+{% extends 'core/base.html' %}
+{% load erp static i18n %}
+{% block title %}Target penjualan{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'core/target.css' %}?v=1">{% endblock %}
+{% block content %}{% language 'id' %}
+<div class="tg-page">
+  <header class="tg-head">
+    {% if selected_branch %}<p class="tg-meta">{{ selected_branch.name }}</p>{% endif %}
+    <h1>Target penjualan</h1>
+    <p class="tg-meta">Dihitung dari omzet bruto semua kanal. Target berlaku sampai diganti di bulan berikutnya.</p>
+  </header>
+
+  <div class="tg-top">
+    <section class="tg-card tg-now" aria-labelledby="tg-now-title">
+      <h2 id="tg-now-title">{{ progress.month_label|default:'Bulan ini' }} sampai hari ini</h2>
+      {% if progress %}
+      <strong class="tg-figure">{{ progress.month_gross|rupiah }}</strong>
+      <p class="tg-meta">dari target {{ progress.monthly|rupiah }} · {{ progress.month_pct|floatformat:0 }}%</p>
+      <div class="tg-bar" role="img" aria-label="{{ progress.month_pct|floatformat:0 }}% dari target bulan ini">
+        <span class="tg-fill{% if progress.ahead >= 0 %} is-ahead{% endif %}" style="width:{{ progress.month_bar|floatformat:'1u' }}%"></span>
+        <i class="tg-pace" style="left:{{ progress.pace_pct|floatformat:'1u' }}%" title="Seharusnya {{ progress.expected|rupiah }} sampai tanggal {{ progress.through }}"></i>
+      </div>
+      <dl class="tg-lines">
+        <div><dt>{% if progress.ahead >= 0 %}Di atas jalur{% else %}Di bawah jalur{% endif %}</dt><dd class="{% if progress.ahead >= 0 %}is-good{% else %}is-warn{% endif %}">{% if progress.ahead >= 0 %}+{{ progress.ahead|rupiah }}{% else %}{{ progress.ahead|rupiah }}{% endif %}</dd></div>
+        <div><dt>Kurang dari target</dt><dd>{{ progress.month_left|rupiah }}</dd></div>
+        {% if progress.days_left %}<div><dt>Perlu per hari, {{ progress.days_left }} hari lagi</dt><dd>{{ progress.per_day_needed|rupiah }}</dd></div>{% endif %}
+      </dl>
+      {% else %}
+      <p class="tg-empty">Belum ada target. Isi target harian atau bulanan di samping.</p>
+      {% endif %}
+    </section>
+
+    <form method="post" class="tg-card tg-form" aria-labelledby="tg-form-title">
+      {% csrf_token %}
+      {% if selected_branch %}<input type="hidden" name="_branch_id" value="{{ selected_branch.pk }}">{% endif %}
+      <h2 id="tg-form-title">Atur target</h2>
+      {{ form.non_field_errors }}
+      {% include 'core/workflow_field.html' with field=form.month %}
+      <div class="tg-fields">
+        {% include 'core/workflow_field.html' with field=form.daily_target %}
+        {% include 'core/workflow_field.html' with field=form.monthly_target %}
+      </div>
+      <button type="submit" class="btn tg-submit">Simpan target</button>
+    </form>
+  </div>
+
+  <section class="tg-card tg-history" aria-labelledby="tg-history-title">
+    <h2 id="tg-history-title">6 bulan terakhir</h2>
+    <ul class="tg-months">
+      {% for m in history %}
+      <li class="tg-month{% if m.current %} is-current{% endif %}">
+        <span class="tg-month-name">{{ m.label }}{% if m.current %} <small>berjalan</small>{% endif %}</span>
+        <div class="tg-bar is-thin"{% if m.goal %} role="img" aria-label="{{ m.pct|floatformat:0 }}% dari target"{% endif %}>{% if m.goal %}<span class="tg-fill{% if m.pct >= 100 %} is-ahead{% endif %}" style="width:{{ m.bar|floatformat:'1u' }}%"></span>{% endif %}</div>
+        <span class="tg-month-sold">{{ m.sold|rupiah }}</span>
+        <span class="tg-month-pct">{% if m.goal %}{{ m.pct|floatformat:0 }}%{% else %}Tanpa target{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+{% endlanguage %}{% endblock %}

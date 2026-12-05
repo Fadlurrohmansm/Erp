@@ -1,0 +1,60 @@
+/* Target penjualan: progress bars with a pace tick, shared by the target page and the dashboard card. 4px grid. */
+.tg-page{display:grid;gap:16px;color:var(--c-text);font-variant-numeric:tabular-nums}
+.tg-page :is(h1,h2,p,dl,dd,ul){margin:0}
+.tg-head{display:grid;gap:4px;max-width:720px}
+.tg-head h1{font-size:28px;font-weight:600;letter-spacing:-.02em}
+.tg-meta,.tg-empty{font-size:13px;line-height:1.45;color:var(--c-text-3)}
+.tg-card{min-width:0;padding:20px;border-radius:var(--r-card);background:var(--c-card)}
+.tg-card h2{font-size:15px;font-weight:600}
+.tg-top{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:stretch}
+.tg-now{display:flex;flex-direction:column;gap:8px}
+.tg-figure{font-size:clamp(28px,2.8vw,40px);font-weight:600;line-height:1.1;letter-spacing:-.02em}
+
+.tg-bar{position:relative;height:10px;margin:8px 0 4px;border-radius:5px;background:var(--c-fill-2)}
+.tg-bar.is-thin{height:6px;margin:0;border-radius:3px}
+.tg-fill{position:absolute;inset:0 auto 0 0;border-radius:inherit;background:var(--warn);transition:width .4s var(--ease)}
+.tg-fill.is-ahead{background:var(--g)}
+.tg-pace{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;border-radius:1px;background:var(--c-text)}
+
+.tg-lines>div{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;border-top:1px solid var(--c-line)}
+.tg-lines dt{font-size:14px;color:var(--c-text-2)}
+.tg-lines dd{font-size:15px;font-weight:500;white-space:nowrap}
+.tg-lines dd.is-good{color:var(--g)}
+.tg-lines dd.is-warn{color:var(--warn)}
+
+.tg-form{display:flex;flex-direction:column;gap:8px}
+.tg-form .field{margin:0}
+.tg-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}
+.tg-submit{align-self:flex-end;min-height:44px;margin-top:auto}
+
+.tg-months{margin-top:8px;padding:0;list-style:none}
+.tg-month{display:grid;grid-template-columns:160px minmax(0,1fr) 128px 88px;align-items:center;gap:16px;min-height:48px;border-top:1px solid var(--c-line)}
+.tg-month-name{font-size:14px;color:var(--c-text-2)}
+.tg-month-name small{font-size:13px;color:var(--c-text-3)}
+.tg-month.is-current .tg-month-name{color:var(--c-text);font-weight:500}
+.tg-month-sold{font-size:14px;font-weight:500;text-align:right;white-space:nowrap}
+.tg-month-pct{font-size:13px;color:var(--c-text-3);text-align:right;white-space:nowrap}
+
+/* Dashboard card */
+.dash-target .tg-row{display:grid;gap:4px}
+.dash-target .tg-row+.tg-row{margin-top:12px;padding-top:12px;border-top:1px solid var(--c-line)}
+.dash-target .tg-row-top{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.dash-target .tg-row-top span{font-size:13px;color:var(--c-text-3)}
+.dash-target .tg-row-top strong{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dash-target .tg-row-sub{font-size:13px;color:var(--c-text-3);font-variant-numeric:tabular-nums}
+.dash-target .tg-row-sub b{font-weight:500;color:var(--c-text-2)}
+.dash-target .tg-row-sub b.is-good{color:var(--g)}
+.dash-target .tg-bar{margin:4px 0 2px}
+.dash-target .tg-set{font-size:13px;font-weight:500;color:var(--g);text-decoration:none}
+.dash-target .tg-set:hover{text-decoration:underline}
+
+@media (max-width:900px){.tg-top{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:720px){
+  .tg-card{padding:16px;border-radius:22px}
+  .tg-fields{grid-template-columns:minmax(0,1fr)}
+  .tg-submit{align-self:stretch}
+  .tg-month{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:8px 0}
+  .tg-month .tg-bar{grid-column:1/-1;order:3}
+  .tg-month-sold{order:2}
+  .tg-month-pct{display:none}
+}

@@ -69,7 +69,10 @@ def home(request):
         unavailable = f'Status hari ini: {record.get_status_display()}. Hubungi owner jika perlu dikoreksi.'
 
     from operations.pos_api import pos_app_url
+    from .leave_views import LeaveRequestForm, portal_context
     response = render(request, 'core/portal/home.html', {
+        **portal_context(employee),
+        'leave_form': LeaveRequestForm(employee=employee),
         'employee': employee,
         'today': today,
         'record': record,

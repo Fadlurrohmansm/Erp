@@ -12,6 +12,8 @@ class EmployeePortalMiddleware:
         'employee_portal:home',
         'employee_portal:login',
         'employee_portal:check_in',
+        'employee_portal:leave_request',
+        'employee_portal:leave_cancel',
         'employee_portal:logout',
         'employee_portal:manifest',
         'employee_portal:service_worker',

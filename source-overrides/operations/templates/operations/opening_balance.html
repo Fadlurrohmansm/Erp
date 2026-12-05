@@ -1,0 +1,52 @@
+{% extends 'core/base.html' %}
+{% load erp static i18n %}
+{% block title %}Saldo awal{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'core/balance.css' %}?v=3">{% endblock %}
+{% block content %}{% language 'id' %}
+<div class="bs-page">
+  <header class="bs-head">
+    {% if ob %}<a class="bs-back" href="{% url 'balance_sheet' %}">← Neraca</a>{% endif %}
+    {% if selected_branch %}<p class="bs-meta">{{ selected_branch.name }}</p>{% endif %}
+    <h1>Saldo awal</h1>
+    <p class="bs-meta">Titik mulai neraca. Isi keadaan usaha pada satu tanggal; setelah itu penjualan, pengeluaran, gaji dan kasbon di ERP menghitung saldo berikutnya.</p>
+  </header>
+
+  <form method="post" class="bs-card bs-opening">
+    {% csrf_token %}
+    {% if selected_branch %}<input type="hidden" name="_branch_id" value="{{ selected_branch.pk }}">{% endif %}
+    {{ form.non_field_errors }}
+    <div class="bs-opening-date">{% include 'core/workflow_field.html' with field=form.start_date %}</div>
+    <h2>Yang dimiliki</h2>
+    <div class="bs-fields">
+      {% include 'core/workflow_field.html' with field=form.cash %}
+      {% include 'core/workflow_field.html' with field=form.bank %}
+      {% include 'core/workflow_field.html' with field=form.equipment %}
+      {% include 'core/workflow_field.html' with field=form.other_assets %}
+    </div>
+    <h2>Yang masih harus dibayar</h2>
+    <div class="bs-fields">{% include 'core/workflow_field.html' with field=form.debts %}</div>
+    <h2>Uang keluar biasanya dari</h2>
+    <div class="bs-fields">
+      {% include 'core/workflow_field.html' with field=form.expenses_from %}
+      {% include 'core/workflow_field.html' with field=form.salaries_from %}
+    </div>
+    <div class="bs-opening-total" aria-live="polite"><span>Modal awal</span><strong id="bs-capital">{% if ob %}{{ ob.capital|rupiah }}{% else %}Rp0{% endif %}</strong><small>Semua yang dimiliki dikurangi utang</small></div>
+    <div class="bs-save"><button type="submit" class="btn">Simpan saldo awal</button></div>
+  </form>
+</div>
+{% endlanguage %}{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const ids = ['cash', 'bank', 'equipment', 'other_assets', 'debts'];
+  const out = document.getElementById('bs-capital');
+  const read = id => Number(document.getElementById('id_' + id)?.value || 0);
+  const show = () => {
+    const total = read('cash') + read('bank') + read('equipment') + read('other_assets') - read('debts');
+    out.textContent = (total < 0 ? '-Rp' : 'Rp') + Math.abs(Math.round(total)).toLocaleString('id-ID');
+  };
+  ids.forEach(id => document.getElementById('id_' + id)?.addEventListener('input', show));
+  show();
+})();
+</script>
+{% endblock %}

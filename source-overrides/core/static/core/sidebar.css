@@ -107,3 +107,9 @@
 
 @media (prefers-reduced-motion:reduce){#sidebar,#sidebar *{transition:none!important}}
 @media print{#sidebar{display:none!important}}
+
+/* Count of items waiting for the owner, e.g. leave requests */
+#sidebar .sb-badge{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-left:auto;padding:0 6px;border-radius:10px;background:var(--warn-soft);color:var(--warn);font-size:12px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
+@media (min-width:721px) and (max-width:1023.98px){
+  #sidebar:not(:hover):not(:focus-within) .sb-badge{position:absolute;top:2px;right:10px;min-width:16px;height:16px;padding:0 4px;font-size:11px}
+}

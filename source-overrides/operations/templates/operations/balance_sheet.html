@@ -1,0 +1,130 @@
+{% extends 'core/base.html' %}
+{% load erp static i18n %}
+{% block title %}Neraca & arus kas{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'core/balance.css' %}?v=3">{% endblock %}
+{% block content %}{% language 'id' %}
+<div class="bs-page">
+  <header class="bs-head bs-head--row">
+    <div>
+      {% if selected_branch %}<p class="bs-meta">{{ selected_branch.name }}</p>{% endif %}
+      <h1>Neraca &amp; arus kas</h1>
+      <p class="bs-meta">Mulai {{ ob.start_date|date:'d M Y' }} · <a href="{% url 'opening_balance' %}">Ubah saldo awal</a></p>
+    </div>
+    <form method="get" class="bs-date">
+      <label for="bs-day">Per tanggal</label>
+      <input id="bs-day" type="date" name="tanggal" value="{{ day|date:'Y-m-d' }}" min="{{ ob.start_date|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}" onchange="this.form.submit()">
+      <noscript><button class="btn secondary" type="submit">Tampilkan</button></noscript>
+    </form>
+  </header>
+
+  <section class="bs-card bs-sheet" aria-labelledby="bs-sheet-title">
+    <div class="bs-card-head">
+      <h2 id="bs-sheet-title">Neraca per {{ day|date:'d M Y' }}</h2>
+      {% if sheet.balanced %}<span class="bs-ok">Seimbang</span>{% else %}<span class="bs-warn">Tidak seimbang</span>{% endif %}
+    </div>
+    <div class="bs-mix" role="img" aria-label="Susunan aset">
+      {% if sheet.cash > 0 %}<span class="is-cash" style="flex-grow:{{ sheet.cash|floatformat:'0u' }}"></span>{% endif %}
+      {% if sheet.bank > 0 %}<span class="is-bank" style="flex-grow:{{ sheet.bank|floatformat:'0u' }}"></span>{% endif %}
+      {% if sheet.receivable > 0 %}<span class="is-recv" style="flex-grow:{{ sheet.receivable|floatformat:'0u' }}"></span>{% endif %}
+      {% if sheet.equipment > 0 %}<span class="is-equip" style="flex-grow:{{ sheet.equipment|floatformat:'0u' }}"></span>{% endif %}
+      {% if sheet.other_assets > 0 %}<span class="is-other" style="flex-grow:{{ sheet.other_assets|floatformat:'0u' }}"></span>{% endif %}
+    </div>
+    <div class="bs-cols">
+      <dl class="bs-list">
+        <div class="is-group"><dt>Aset</dt><dd></dd></div>
+        <div><dt><i class="is-cash"></i>Kas (tunai)</dt><dd>{{ sheet.cash|rupiah }}</dd></div>
+        <div><dt><i class="is-bank"></i>Bank</dt><dd>{{ sheet.bank|rupiah }}</dd></div>
+        <div><dt><i class="is-recv"></i>Piutang kasbon karyawan</dt><dd>{{ sheet.receivable|rupiah }}</dd></div>
+        <div><dt><i class="is-equip"></i>Peralatan &amp; aset</dt><dd>{{ sheet.equipment|rupiah }}</dd></div>
+        {% if sheet.other_assets %}<div><dt><i class="is-other"></i>Aset lain</dt><dd>{{ sheet.other_assets|rupiah }}</dd></div>{% endif %}
+        <div class="is-total"><dt>Total aset</dt><dd>{{ sheet.assets|rupiah }}</dd></div>
+      </dl>
+      <dl class="bs-list">
+        <div class="is-group"><dt>Utang &amp; modal</dt><dd></dd></div>
+        <div><dt>Utang usaha</dt><dd>{{ sheet.debts|rupiah }}</dd></div>
+        <div><dt>Modal awal</dt><dd>{{ sheet.capital_open|rupiah }}</dd></div>
+        <div{% if not sheet.capital_in %} class="is-zero"{% endif %}><dt>Tambahan modal</dt><dd>+{{ sheet.capital_in|rupiah }}</dd></div>
+        <div{% if not sheet.prive %} class="is-zero"{% endif %}><dt>Prive</dt><dd>−{{ sheet.prive|rupiah }}</dd></div>
+        <div><dt>Hasil usaha sejak mulai <small>basis kas</small></dt><dd class="{% if sheet.profit < 0 %}is-bad{% else %}is-good{% endif %}">{{ sheet.profit|rupiah }}</dd></div>
+        <div class="is-total"><dt>Total utang &amp; modal</dt><dd>{{ sheet.right_total|rupiah }}</dd></div>
+      </dl>
+    </div>
+    {% if sheet.flows.unclear %}<p class="bs-note">Termasuk {{ sheet.flows.unclear|rupiah }} pembayaran POS yang belum jelas tunai atau QRIS, dihitung sebagai kas.</p>{% endif %}
+  </section>
+
+  <div class="bs-row">
+    <section class="bs-card bs-flow" aria-labelledby="bs-flow-title">
+      <h2 id="bs-flow-title">Arus kas {{ flow.start|date:'d M' }} – {{ flow.end|date:'d M Y' }}</h2>
+      <p class="bs-meta">Kas dan bank digabung. Setor tunai ke bank tidak dihitung sebagai arus.</p>
+      <dl class="bs-list bs-flow-list">
+        <div class="is-head"><dt>Saldo kas &amp; bank awal</dt><dd>{{ flow.begin|rupiah }}</dd></div>
+        <div class="is-group"><dt>Operasional</dt><dd></dd></div>
+        {% for label, value in flow.operating %}<div{% if not value %} class="is-zero"{% endif %}><dt>{{ label }}</dt><dd>{% if value > 0 %}+{% endif %}{{ value|rupiah }}</dd></div>{% endfor %}
+        <div class="is-sub"><dt>Arus operasional</dt><dd>{{ flow.operating_total|rupiah }}</dd></div>
+        <div class="is-group"><dt>Investasi</dt><dd></dd></div>
+        {% for label, value in flow.investing %}<div{% if not value %} class="is-zero"{% endif %}><dt>{{ label }}</dt><dd>{{ value|rupiah }}</dd></div>{% endfor %}
+        <div class="is-group"><dt>Pendanaan</dt><dd></dd></div>
+        {% for label, value in flow.financing %}<div{% if not value %} class="is-zero"{% endif %}><dt>{{ label }}</dt><dd>{% if value > 0 %}+{% endif %}{{ value|rupiah }}</dd></div>{% endfor %}
+        <div class="is-sub"><dt>Kenaikan / penurunan</dt><dd class="{% if flow.change < 0 %}is-bad{% else %}is-good{% endif %}">{% if flow.change > 0 %}+{% endif %}{{ flow.change|rupiah }}</dd></div>
+        <div class="is-total"><dt>Saldo kas &amp; bank akhir</dt><dd>{{ flow.finish|rupiah }}</dd></div>
+      </dl>
+    </section>
+
+    <form method="post" class="bs-card bs-entry" id="catat" aria-labelledby="bs-entry-title">
+      {% csrf_token %}
+      {% if selected_branch %}<input type="hidden" name="_branch_id" value="{{ selected_branch.pk }}">{% endif %}
+      <h2 id="bs-entry-title">Catat modal, prive atau aset</h2>
+      {{ form.non_field_errors }}
+      {% include 'core/workflow_field.html' with field=form.kind %}
+      <div class="bs-fields">
+        {% include 'core/workflow_field.html' with field=form.date %}
+        <div id="bs-account">{% include 'core/workflow_field.html' with field=form.account %}</div>
+      </div>
+      {% include 'core/workflow_field.html' with field=form.amount %}
+      {% include 'core/workflow_field.html' with field=form.note %}
+      <button type="submit" class="btn bs-submit">Simpan</button>
+    </form>
+  </div>
+
+  <section class="bs-card bs-entries" aria-labelledby="bs-entries-title">
+    <h2 id="bs-entries-title">Catatan modal &amp; aset</h2>
+    {% if entries %}
+    <ul class="bs-rows">
+      {% for e in entries %}
+      <li class="bs-entry-row{% if e.voided %} is-void{% endif %}">
+        <span class="bs-date-cell">{{ e.date|date:'d M Y' }}</span>
+        <div class="bs-what"><span class="bs-name">{{ e.get_kind_display }}</span><span class="bs-meta">{% if e.kind == 'to_bank' or e.kind == 'to_cash' %}Kas ↔ bank{% else %}{{ e.get_account_display }}{% endif %}{% if e.note %} · {{ e.note }}{% endif %}{% if e.voided %} · Dibatalkan: {{ e.void_reason }}{% endif %}</span></div>
+        <strong class="bs-amount">{% if e.kind == 'capital' %}+{% elif e.kind == 'prive' or e.kind == 'asset' or e.kind == 'debt_pay' %}−{% elif e.kind == 'adjust' and e.amount > 0 %}+{% endif %}{{ e.amount|rupiah|cut:"-" }}{% if e.kind == 'adjust' and e.amount < 0 %} <small>kurang</small>{% endif %}</strong>
+        <div class="bs-act">{% if not e.voided %}
+          <details class="bs-void"><summary>Batalkan</summary>
+            <form method="post" action="{% url 'finance_entry_void' e.pk %}">{% csrf_token %}{% if selected_branch %}<input type="hidden" name="_branch_id" value="{{ selected_branch.pk }}">{% endif %}
+              <label for="bs-reason-{{ e.pk }}">Alasan</label><input id="bs-reason-{{ e.pk }}" name="reason" required maxlength="200" placeholder="Contoh: salah input">
+              <button type="submit" class="btn danger">Batalkan catatan</button>
+            </form>
+          </details>{% endif %}
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="bs-meta bs-empty">Belum ada catatan. Gunakan form di atas untuk tambah modal, prive, beli aset atau setor tunai ke bank.</p>
+    {% endif %}
+  </section>
+</div>
+{% endlanguage %}{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const kind = document.getElementById('id_kind');
+  const account = document.getElementById('bs-account');
+  const amountLabel = document.querySelector('label[for=id_amount]');
+  if (!kind || !account || !amountLabel) return;
+  const sync = () => {
+    account.hidden = kind.value === 'to_bank' || kind.value === 'to_cash';
+    amountLabel.textContent = kind.value === 'adjust' ? 'Saldo sebenarnya' : 'Nominal';
+  };
+  kind.addEventListener('change', sync);
+  sync();
+})();
+</script>
+{% endblock %}

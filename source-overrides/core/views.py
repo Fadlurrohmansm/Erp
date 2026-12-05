@@ -432,8 +432,8 @@ def payroll_form_view(request, payroll_id=None):
                     return render(request,'core/payroll_form.html',{'form':form,'extras':extras,'page_title':'Buat payroll','back_url':'/payroll/'})
             bonus = sum((f.cleaned_data['amount'] for f in extras.forms if f.cleaned_data and not f.cleaned_data.get('DELETE')), Decimal(0))
             earned = updated.payable_base_salary + updated.fuel_allowance + updated.punctual_bonus + bonus
-            if updated.manual_deduction + updated.automatic_deduction > earned:
-                form.add_error('manual_deduction', 'Total potongan manual dan absensi tidak boleh melebihi penghasilan termasuk bonus manual.')
+            if updated.manual_deduction + updated.automatic_deduction + updated.kasbon_deduction > earned:
+                form.add_error('kasbon_deduction' if updated.kasbon_deduction else 'manual_deduction', 'Total potongan (kasbon, lain-lain dan absensi) tidak boleh melebihi penghasilan termasuk bonus manual.')
             else:
                 try:
                     with transaction.atomic():
@@ -455,8 +455,9 @@ def payroll_form_view(request, payroll_id=None):
                     messages.success(request, 'Payroll dan rincian bonus manual berhasil disimpan.')
                     return redirect('payroll_list')
     from .payroll_calculation import attendance_review
+    from .kasbon_views import balances
     return render(request, 'core/payroll_form.html', {
-        'form': form, 'extras': extras, 'payroll':payroll if payroll_id else None, 'attendance_review':attendance_review(payroll) if payroll_id else None, 'page_title': 'Edit payroll' if payroll_id else 'Buat payroll', 'back_url': '/payroll/',
+        'form': form, 'extras': extras, 'kasbon_owed': {str(k): str(v) for k, v in balances(exclude_payroll=payroll if payroll_id else None).items() if v > 0}, 'payroll':payroll if payroll_id else None, 'attendance_review':attendance_review(payroll) if payroll_id else None, 'page_title': 'Edit payroll' if payroll_id else 'Buat payroll', 'back_url': '/payroll/',
         'description': 'Bonus manual hanya berlaku untuk payroll ini. Jangan mengisi bensin yang sama di tunjangan bulanan dan bonus manual. Edit mempertahankan snapshot gaji dan absensi awal.',
     })
 
@@ -566,6 +567,9 @@ def payroll_pdf(request, payroll_id):
         salary_data.append([label,rupiah(payroll.punctual_bonus)])
     if layout.show_extras:
         salary_data.extend([[Paragraph(escape('Bonus / tunjangan: '+item.description),styles['Normal']),rupiah(item.amount)] for item in payroll.extras.all()])
+    if payroll.kasbon_deduction:
+        from .models import kasbon_balance
+        salary_data.append([Paragraph(escape('Potong kasbon (sisa '+rupiah(kasbon_balance(payroll.employee))+')'),styles['Normal']),'- '+rupiah(payroll.kasbon_deduction)])
     if layout.show_deduction:salary_data.append([Paragraph(escape(payroll.deduction_label),styles['Normal']),'- '+rupiah(payroll.manual_deduction)])
     if layout.show_deduction:
         for row in payroll.deduction_groups:
@@ -738,7 +742,8 @@ def payroll_refresh(request,payroll_id):
 @login_required
 def payroll_preview(request,payroll_id):
     payroll=get_object_or_404(Payroll.objects.select_related('employee').prefetch_related('extras'),pk=payroll_id)
-    response=render(request,'core/payroll_preview.html',{'payroll':payroll,'layout':SlipLayout.objects.filter(pk=1).first() or SlipLayout(pk=1)})
+    from .models import kasbon_balance
+    response=render(request,'core/payroll_preview.html',{'payroll':payroll,'layout':SlipLayout.objects.filter(pk=1).first() or SlipLayout(pk=1),'kasbon_left':kasbon_balance(payroll.employee) if payroll.kasbon_deduction else 0})
     response['Cache-Control']='private, no-store'
     return response
 

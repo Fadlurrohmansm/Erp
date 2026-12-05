@@ -398,3 +398,64 @@ class PosEvent(models.Model):
 
     def __str__(self):
         return f'{self.type} {self.idempotency_key}'
+
+
+class SalesTarget(BranchScopedModel):
+    """Sales goal per branch per month, on gross sales (omzet bruto). A month without its own row
+    uses the latest earlier month, so the owner only types it again when it changes."""
+    month = models.DateField('Bulan')
+    daily_target = models.DecimalField('Target harian (Rp)', max_digits=16, decimal_places=2, default=0, validators=[MinValueValidator(0)])
+    monthly_target = models.DecimalField('Target bulanan (Rp)', max_digits=16, decimal_places=2, default=0, validators=[MinValueValidator(0)])
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-month']
+        constraints = [models.UniqueConstraint(fields=['branch', 'month'], name='sales_target_branch_month')]
+
+    def __str__(self):
+        return f'Target {self.month:%Y-%m}'
+
+
+class OpeningBalance(BranchScopedModel):
+    """Where the books start: every balance on one date. Modal awal is what is left after debts."""
+    SOURCE_CHOICES = [('cash', 'Kas (tunai)'), ('bank', 'Rekening bank')]
+    start_date = models.DateField('Tanggal mulai pembukuan')
+    cash = models.DecimalField('Uang tunai di laci & kas', **MONEY)
+    bank = models.DecimalField('Saldo rekening bank', **MONEY)
+    equipment = models.DecimalField('Peralatan & aset usaha', **MONEY)
+    other_assets = models.DecimalField('Aset lain (stok, deposit sewa, dll.)', **MONEY)
+    debts = models.DecimalField('Utang usaha', **MONEY)
+    expenses_from = models.CharField('Pengeluaran & pembelian bahan dibayar dari', max_length=4, choices=SOURCE_CHOICES, default='cash')
+    salaries_from = models.CharField('Gaji & kasbon dibayar dari', max_length=4, choices=SOURCE_CHOICES, default='cash')
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['branch'], name='one_opening_balance_per_branch')]
+
+    @property
+    def capital(self):
+        return self.cash + self.bank + self.equipment + self.other_assets - self.debts
+
+
+class FinanceEntry(BranchScopedModel):
+    """Money that is not a sale or an expense: capital in, prive, buying assets, moving cash to the bank,
+    paying debts, and corrections to match the real cash count or bank statement."""
+    KIND_CHOICES = [
+        ('capital', 'Tambah modal'), ('prive', 'Prive (ambil pribadi)'), ('asset', 'Beli peralatan / aset'),
+        ('to_bank', 'Setor tunai ke bank'), ('to_cash', 'Tarik dari bank ke kas'),
+        ('debt_pay', 'Bayar utang'), ('adjust', 'Sesuaikan saldo'),
+    ]
+    ACCOUNT_CHOICES = [('cash', 'Kas'), ('bank', 'Bank')]
+    date = models.DateField('Tanggal', default=timezone.localdate)
+    kind = models.CharField('Jenis', max_length=10, choices=KIND_CHOICES)
+    account = models.CharField('Dari / ke', max_length=4, choices=ACCOUNT_CHOICES, default='cash')
+    # adjust rows keep the signed difference; every other kind is positive
+    amount = models.DecimalField('Nominal', max_digits=16, decimal_places=2)
+    note = models.CharField('Catatan', max_length=200, blank=True)
+    voided = models.BooleanField(default=False)
+    void_reason = models.CharField(max_length=200, blank=True)
+    created_by = models.ForeignKey('auth.User', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-date', '-pk']

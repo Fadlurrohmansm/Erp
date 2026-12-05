@@ -36,7 +36,7 @@
         {% if layout.show_position %}<div><small>Jabatan</small><strong>{{ payroll.role_name|default:payroll.employee.position }}</strong><span>{% if payroll.pay_scheme == 'daily' %}Gaji harian{% else %}Gaji bulanan{% endif %}</span></div>{% endif %}
       </div>
 
-      {% if layout.show_base_salary or layout.show_fuel or layout.show_punctual_bonus or layout.show_extras or layout.show_deduction %}
+      {% if layout.show_base_salary or layout.show_fuel or layout.show_punctual_bonus or layout.show_extras or layout.show_deduction or payroll.kasbon_deduction %}
       <h2 class="slip-section">Rincian gaji</h2>
       <dl class="slip-amounts">
         {% if layout.show_base_salary %}
@@ -49,6 +49,7 @@
         {% if layout.show_extras %}
           {% for extra in payroll.extras.all %}<div><dt>Bonus atau tunjangan<small>{{ extra.description }}</small></dt><dd>{{ extra.amount|rupiah }}</dd></div>{% endfor %}
         {% endif %}
+        {% if payroll.kasbon_deduction %}<div><dt>Potong kasbon<small>Sisa kasbon {{ kasbon_left|rupiah }}</small></dt><dd class="slip-deduction">− {{ payroll.kasbon_deduction|rupiah }}</dd></div>{% endif %}
         {% if layout.show_deduction %}
           <div><dt>{{ payroll.deduction_label }}</dt><dd class="slip-deduction">− {{ payroll.manual_deduction|rupiah }}</dd></div>
           {% for row in payroll.deduction_groups %}<div><dt>Potongan {{ row.label|lower }}{% if layout.show_rate_details %}<small>{{ row.days }} hari</small>{% endif %}</dt><dd class="slip-deduction">− {{ row.amount|rupiah }}</dd></div>{% endfor %}

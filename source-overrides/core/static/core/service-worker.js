@@ -6,6 +6,8 @@ const ICON = '/static/core/icons/icon-192.png';
 const ATTENDANCE_PATH = /^\/attendance\/notifikasi\/\d+\/lokasi\/$/;
 // POS notifications open the sales list or one sale
 const POS_PATH = /^\/sales\/(\d+\/)?$/;
+// Leave requests open the day-off schedule
+const LEAVE_PATH = /^\/libur\/$/;
 const text = (value, max) => (typeof value === 'string' ? value.slice(0, max) : '');
 
 self.addEventListener('push', event => {
@@ -16,9 +18,9 @@ self.addEventListener('push', event => {
   } catch {
     return;
   }
-  if (data && data.kind === 'pos') {
+  if (data && (data.kind === 'pos' || data.kind === 'leave')) {
     const title = text(data.title, 90);
-    if (!title || !POS_PATH.test(data.path)) return;
+    if (!title || !(data.kind === 'pos' ? POS_PATH : LEAVE_PATH).test(data.path)) return;
     event.waitUntil(self.registration.showNotification(title, {
       body: text(data.body, 180),
       icon: ICON,
@@ -41,7 +43,7 @@ self.addEventListener('push', event => {
 self.addEventListener('notificationclick', event => {
   event.notification.close();
   const path = event.notification.data?.path;
-  if (typeof path === 'string' && (ATTENDANCE_PATH.test(path) || POS_PATH.test(path))) {
+  if (typeof path === 'string' && (ATTENDANCE_PATH.test(path) || POS_PATH.test(path) || LEAVE_PATH.test(path))) {
     event.waitUntil(self.clients.openWindow(new URL(path, self.location.origin).href));
   }
 });

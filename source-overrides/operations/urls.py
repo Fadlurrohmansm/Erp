@@ -1,7 +1,12 @@
 from django.urls import path
 from . import views, hpp_views, menu_sales, platform_api, pos_api, daily_report
+from . import sales_target, finance_views
 
 urlpatterns = [
+    path('target/', sales_target.target_settings, name='sales_target'),
+    path('neraca/', finance_views.balance_sheet, name='balance_sheet'),
+    path('neraca/saldo-awal/', finance_views.opening_balance, name='opening_balance'),
+    path('neraca/catatan/<int:entry_id>/batal/', finance_views.entry_void, name='finance_entry_void'),
     path('hpp/', hpp_views.dashboard, name='hpp_dashboard'),
     path('hpp/prices/', hpp_views.prices, name='hpp_prices'),
     path('hpp/purchases/', hpp_views.purchases, name='hpp_purchases'),

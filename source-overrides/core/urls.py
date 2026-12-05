@@ -5,9 +5,16 @@ from tenancy.views import branch_list
 from . import views
 from .attendance_rules import attendance_cutoff
 from .portal_views import delete_check_in
+from .kasbon_views import kasbon_list, kasbon_void
+from . import leave_views
 
 urlpatterns = [
     path('branches/', branch_list, name='branch_list'),
+    path('kasbon/', kasbon_list, name='kasbon_list'),
+    path('libur/', leave_views.schedule, name='day_off_schedule'),
+    path('libur/ubah/', leave_views.toggle_day_off, name='day_off_toggle'),
+    path('libur/pengajuan/<int:request_id>/', leave_views.decide, name='leave_decide'),
+    path('kasbon/<int:kasbon_id>/batal/', kasbon_void, name='kasbon_void'),
     path('employees/import-branch/',views.employee_import_branch,name='employee_import_branch'),
     path('payroll/<int:payroll_id>/pay/',views.payroll_pay,name='payroll_pay'),
     path('payroll/payments/<int:payment_id>/cancel/',views.payroll_payment_cancel,name='payroll_payment_cancel'),

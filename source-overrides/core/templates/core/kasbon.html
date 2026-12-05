@@ -1,0 +1,94 @@
+{% extends 'core/base.html' %}
+{% load erp static i18n %}
+{% block title %}Kasbon{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'core/kasbon.css' %}?v=3">{% endblock %}
+{% block content %}{% language 'id' %}
+<div class="kb-page">
+  <header class="kb-head">
+    {% if selected_branch %}<p class="kb-meta">{{ selected_branch.name }}</p>{% endif %}
+    <h1>Kasbon</h1>
+  </header>
+
+  <div class="kb-top">
+    <section class="kb-card kb-total" aria-labelledby="kb-total-title">
+      <h2 id="kb-total-title">Belum lunas</h2>
+      <strong class="kb-figure">{{ total_owed|rupiah }}</strong>
+      <p class="kb-note">{% if owing_count %}{{ owing_count }} karyawan masih punya kasbon{% else %}Tidak ada kasbon yang belum lunas{% endif %}</p>
+      <dl class="kb-lines">
+        <div><dt>Sudah kembali lewat gaji</dt><dd>{{ total_repaid|rupiah }}</dd></div>
+      </dl>
+      <p class="kb-help">Kasbon dikembalikan dengan mengisi Potong kasbon saat membuat payroll. Nominalnya bebas tiap periode, tidak melebihi sisa kasbon.</p>
+    </section>
+
+    <form method="post" class="kb-card kb-form" id="catat" aria-labelledby="kb-form-title">
+      {% csrf_token %}
+      {% if selected_branch %}<input type="hidden" name="_branch_id" value="{{ selected_branch.pk }}">{% endif %}
+      <h2 id="kb-form-title">Catat kasbon</h2>
+      {{ form.non_field_errors }}
+      <div class="kb-fields">
+        <div class="kb-wide">{% include 'core/workflow_field.html' with field=form.employee %}</div>
+        {% include 'core/workflow_field.html' with field=form.amount %}
+        {% include 'core/workflow_field.html' with field=form.date %}
+        <div class="kb-wide">{% include 'core/workflow_field.html' with field=form.note %}</div>
+      </div>
+      <button type="submit" class="btn kb-submit">Simpan kasbon</button>
+    </form>
+  </div>
+
+  <section class="kb-card kb-people" aria-labelledby="kb-people-title">
+    <h2 id="kb-people-title">Sisa per karyawan</h2>
+    {% if rows %}
+    <ul class="kb-list">
+      {% for r in rows %}
+      <li class="kb-person{% if r.owed <= 0 %} is-done{% endif %}">
+        <div class="kb-person-top">
+          <span class="kb-name">{{ r.employee.full_name }}</span>
+          <strong class="kb-owed">{% if r.owed > 0 %}{{ r.owed|rupiah }}{% else %}Lunas{% endif %}</strong>
+        </div>
+        <div class="kb-bar" role="img" aria-label="Sudah kembali {{ r.repaid|rupiah }} dari {{ r.lent|rupiah }}"><span style="width:{{ r.repaid_share }}%"></span></div>
+        <p class="kb-person-sub">Kembali {{ r.repaid|rupiah }} dari {{ r.lent|rupiah }}</p>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="kb-empty">Belum ada kasbon. Catat kasbon pertama dengan form di atas.</p>
+    {% endif %}
+  </section>
+
+  <section class="kb-card kb-history" aria-labelledby="kb-history-title">
+    <h2 id="kb-history-title">Riwayat</h2>
+    {% if history %}
+    <ul class="kb-rows">
+      {% for e in history %}
+      <li class="kb-row{% if e.kasbon.voided %} is-void{% endif %}">
+        <span class="kb-date">{{ e.date|date:'d M Y' }}</span>
+        <div class="kb-what">
+          <span class="kb-name">{{ e.employee.full_name }}</span>
+          <span class="kb-sub">{% if e.kind == 'lent' %}Kasbon{% if e.note %} · {{ e.note }}{% endif %}{% else %}{{ e.note }}{% endif %}{% if e.kasbon.voided %} · Dibatalkan: {{ e.kasbon.void_reason }}{% endif %}</span>
+        </div>
+        <strong class="kb-amount {% if e.kind == 'lent' %}is-out{% else %}is-in{% endif %}">{% if e.kind == 'lent' %}+{% else %}−{% endif %}{{ e.amount|rupiah }}</strong>
+        <div class="kb-act">
+          {% if e.kind == 'lent' and not e.kasbon.voided %}
+          <details class="kb-void">
+            <summary>Batalkan</summary>
+            <form method="post" action="{% url 'kasbon_void' e.kasbon.pk %}">
+              {% csrf_token %}
+              {% if selected_branch %}<input type="hidden" name="_branch_id" value="{{ selected_branch.pk }}">{% endif %}
+              <label for="kb-reason-{{ e.kasbon.pk }}">Alasan</label>
+              <input id="kb-reason-{{ e.kasbon.pk }}" name="reason" maxlength="200" required placeholder="Contoh: salah input">
+              <button type="submit" class="btn danger">Batalkan kasbon</button>
+            </form>
+          </details>
+          {% elif e.kind == 'repaid' %}
+          <a class="kb-link" href="{% url 'payroll_preview' e.payroll.pk %}">Slip</a>
+          {% endif %}
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="kb-empty">Riwayat kasbon dan potongan gaji muncul di sini.</p>
+    {% endif %}
+  </section>
+</div>
+{% endlanguage %}{% endblock %}

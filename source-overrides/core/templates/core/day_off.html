@@ -1,0 +1,106 @@
+{% extends 'core/base.html' %}
+{% load erp static i18n %}
+{% block title %}Jadwal libur{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'core/day-off.css' %}?v=2">{% endblock %}
+{% block content %}{% language 'id' %}
+<div class="do-page">
+  <header class="do-head">
+    {% if selected_branch %}<p class="do-meta">{{ selected_branch.name }}</p>{% endif %}
+    <h1>Jadwal libur</h1>
+    <p class="do-meta">Jam kerja sama untuk semua. Tandai siapa yang libur; izin dan sakit dari HP karyawan masuk setelah disetujui.</p>
+  </header>
+
+  {% if pending %}
+  <section class="do-card do-pending" aria-labelledby="do-pending-title">
+    <h2 id="do-pending-title">Menunggu persetujuan <span class="do-count">{{ pending|length }}</span></h2>
+    <ul class="do-requests">
+      {% for r in pending %}
+      <li class="do-request">
+        <div class="do-request-who">
+          <span class="do-name">{{ r.employee.full_name }}</span>
+          <span class="do-sub"><span class="do-kind is-{{ r.kind }}">{{ r.get_kind_display }}</span> {{ r.start_date|date:'D, d M' }}{% if r.days > 1 %} – {{ r.end_date|date:'D, d M' }} · {{ r.days }} hari{% endif %}</span>
+          {% if r.reason %}<span class="do-reason">{{ r.reason }}</span>{% endif %}
+        </div>
+        <form method="post" action="{% url 'leave_decide' r.pk %}" class="do-decide">
+          {% csrf_token %}
+          {% if selected_branch %}<input type="hidden" name="_branch_id" value="{{ selected_branch.pk }}">{% endif %}
+          <button type="submit" name="action" value="reject" class="btn secondary">Tolak</button>
+          <button type="submit" name="action" value="approve" class="btn">Setujui</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  <section class="do-card do-week" id="jadwal" aria-labelledby="do-week-title">
+    <div class="do-week-head">
+      <h2 id="do-week-title">{{ week_label }}</h2>
+      <nav class="do-week-nav" aria-label="Pilih minggu">
+        <a class="do-step" href="?minggu={{ prev_week }}#jadwal" aria-label="Minggu sebelumnya"><svg class="icon" aria-hidden="true"><use href="#i-chev"/></svg></a>
+        {% if not this_week %}<a class="do-today" href="?#jadwal">Minggu ini</a>{% endif %}
+        <a class="do-step is-next" href="?minggu={{ next_week }}#jadwal" aria-label="Minggu berikutnya"><svg class="icon" aria-hidden="true"><use href="#i-chev"/></svg></a>
+      </nav>
+    </div>
+    {% if rows %}
+    <div class="do-scroll">
+      <table class="do-grid">
+        <thead>
+          <tr>
+            <th scope="col" class="do-person-col">Karyawan</th>
+            {% for c in columns %}<th scope="col" class="{% if c.today %}is-today{% endif %}"><span class="do-dayname">{{ c.name }}</span><span class="do-daynum">{{ c.day|date:'j' }}</span></th>{% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+          <tr>
+            <th scope="row" class="do-person-col">{{ row.employee.full_name }}</th>
+            {% for cell in row.cells %}
+            <td class="{% if cell.today %}is-today{% endif %}">
+              {% if cell.toggle %}
+              <form method="post" action="{% url 'day_off_toggle' %}">
+                {% csrf_token %}
+                {% if selected_branch %}<input type="hidden" name="_branch_id" value="{{ selected_branch.pk }}">{% endif %}
+                <input type="hidden" name="employee" value="{{ row.employee.pk }}"><input type="hidden" name="date" value="{{ cell.day|date:'Y-m-d' }}"><input type="hidden" name="minggu" value="{{ monday }}">
+                <button type="submit" class="do-cell is-{{ cell.state }}" aria-label="{% if cell.state == 'off' %}Batalkan libur{% else %}Jadikan libur{% endif %} {{ row.employee.full_name }} {{ cell.day|date:'l j F' }}">{% if cell.state == 'off' %}Libur{% else %}<span class="do-add">Libur</span>{% endif %}</button>
+              </form>
+              {% else %}
+              <span class="do-cell is-{{ cell.state }}">{% if cell.state == 'before' %}{% else %}{{ cell.label }}{% endif %}</span>
+              {% endif %}
+            </td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row" class="do-person-col">Yang masuk</th>
+            {% for c in columns %}<td class="{% if c.today %}is-today{% endif %}"><strong class="do-in">{{ c.in }}</strong>{% if c.off %}<span class="do-off-n">{{ c.off }} libur</span>{% endif %}</td>{% endfor %}
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+    <p class="do-meta do-legend">Ketuk kotak kosong untuk menandai libur, ketuk Libur lagi untuk membatalkan. Hari yang sudah absen masuk diubah lewat Absensi.</p>
+    {% else %}
+    <p class="do-meta">Belum ada karyawan aktif di cabang ini.</p>
+    {% endif %}
+  </section>
+
+  {% if recent %}
+  <section class="do-card do-recent" aria-labelledby="do-recent-title">
+    <h2 id="do-recent-title">Pengajuan terakhir</h2>
+    <ul class="do-rows">
+      {% for r in recent %}
+      <li class="do-row">
+        <div class="do-request-who">
+          <span class="do-name">{{ r.employee.full_name }}</span>
+          <span class="do-sub">{{ r.get_kind_display }} · {{ r.start_date|date:'d M' }}{% if r.days > 1 %} – {{ r.end_date|date:'d M' }}{% endif %}{% if r.reason %} · {{ r.reason }}{% endif %}</span>
+        </div>
+        <span class="do-status is-{{ r.status }}">{{ r.get_status_display }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+</div>
+{% endlanguage %}{% endblock %}

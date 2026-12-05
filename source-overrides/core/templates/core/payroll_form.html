@@ -1,0 +1,148 @@
+{% extends 'core/base.html' %}
+{% load erp %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block breadcrumb %}{{ page_title }}{% endblock %}
+{% block content %}
+<div class="workflow payroll-workflow">
+  <header class="workflow-header">
+    <a class="workflow-back" href="{{ back_url|default:'/payroll/' }}">← Payroll</a>
+    <h1>{{ page_title }}</h1>
+    {% if payroll %}<p>{{ payroll.employee.full_name }} · {{ payroll.period_label }}</p>{% else %}<p>Pilih karyawan dan periode gaji.</p>{% endif %}
+  </header>
+
+  {% if payroll %}
+  <div class="workflow-summary">
+    <div><span>Gaji bersih tersimpan</span><strong>{{ payroll.net_salary|rupiah }}</strong></div>
+    <div><span>Potongan absensi</span><strong>{{ payroll.automatic_deduction|rupiah }}</strong></div>
+  </div>
+  {% endif %}
+
+  <form method="post" class="workflow-form">
+    {% csrf_token %}
+    {% if selected_branch %}<input type="hidden" name="_branch_id" value="{{ selected_branch.pk }}">{% endif %}
+    {{ form.non_field_errors }}
+    <section class="workflow-card" aria-labelledby="payroll-period">
+      {% if payroll %}
+      <details class="workflow-details" {% if form.employee.errors or form.period_type.errors or form.start_date.errors or form.end_date.errors or form.month.errors or form.year.errors %}open{% endif %}>
+        <summary id="payroll-period">Karyawan dan periode</summary>
+      {% else %}<h2 id="payroll-period">Karyawan dan periode</h2>
+      {% endif %}
+      <div class="workflow-field-grid payroll-period-fields">
+        <div class="workflow-full">{% include 'core/workflow_field.html' with field=form.employee %}</div>
+        <div class="workflow-full">{% include 'core/workflow_field.html' with field=form.period_type %}</div>
+        {% include 'core/workflow_field.html' with field=form.start_date %}
+        {% include 'core/workflow_field.html' with field=form.end_date %}
+        {% include 'core/workflow_field.html' with field=form.month %}
+        {% include 'core/workflow_field.html' with field=form.year %}
+      </div>
+      {% if payroll %}</details>{% else %}
+      <details class="workflow-details workflow-note">
+        <summary>Cara perhitungan periode</summary>
+        <p>Tanggal awal dan akhir ikut dihitung. Untuk gaji harian, hari masuk dan terlambat dikalikan tarif harian. Gaji bulanan dan tunjangan bensin diprorata menurut hari kalender. Laporan mencatat gaji pada bulan tanggal akhir.</p>
+      </details>
+      {% endif %}
+    </section>
+
+    <section class="workflow-card" aria-labelledby="payroll-bonuses-title">
+      <h2 id="payroll-bonuses-title">Bonus dan tunjangan manual</h2>
+      <p class="workflow-hint">Isi nominal dan catatannya. Biarkan kosong jika tidak ada bonus tambahan.</p>
+      {{ extras.management_form }}{{ extras.non_form_errors }}
+      <div id="bonus-rows" class="workflow-repeating">
+        {% for row in extras %}<div class="workflow-inset">{% include 'core/fields.html' with form=row %}</div>{% endfor %}
+      </div>
+      <button class="btn secondary workflow-wide-button" type="button" id="add-bonus">+ Tambah bonus atau tunjangan</button>
+    </section>
+
+    <section class="workflow-card" aria-labelledby="payroll-adjustment-title">
+      <h2 id="payroll-adjustment-title">Potongan dan catatan</h2>
+      {% if payroll %}<p class="workflow-hint">Potongan di sini terpisah dari potongan absensi yang tersimpan.</p>{% endif %}
+      <div class="workflow-inset kasbon-cut" id="kasbon-cut">
+        {% include 'core/workflow_field.html' with field=form.kasbon_deduction %}
+        <p class="workflow-hint kasbon-owed" id="kasbon-owed" aria-live="polite"></p>
+        <button type="button" class="btn secondary kasbon-all" id="kasbon-all" hidden>Potong semua sisa</button>
+      </div>
+      <div class="workflow-field-grid">
+        {% include 'core/workflow_field.html' with field=form.manual_deduction %}
+        {% include 'core/workflow_field.html' with field=form.deduction_note %}
+        <div class="workflow-full">{% include 'core/workflow_field.html' with field=form.notes %}</div>
+      </div>
+    </section>
+
+    <div class="workflow-save">
+      <a class="btn secondary" href="{{ back_url|default:'/payroll/' }}">Batal</a>
+      <button type="submit" class="btn">Simpan payroll</button>
+    </div>
+  </form>
+
+  <template id="bonus-template"><div class="workflow-inset">{% include 'core/fields.html' with form=extras.empty_form %}</div></template>
+
+  {% if payroll %}
+  <section class="workflow-card payroll-attendance-review" aria-labelledby="payroll-attendance-title">
+    <h2 id="payroll-attendance-title">Pemeriksaan bonus tepat waktu</h2>
+    <p class="workflow-hint">Di slip: {{ attendance_review.saved_punctual }} hari · Absensi saat ini: {{ attendance_review.current_punctual }} hari.</p>
+    {% if attendance_review.changed %}<div class="info-banner warning">Rekap slip berbeda dari absensi saat ini. Gunakan Hitung ulang absensi untuk memperbaruinya.</div>{% endif %}
+    <div class="workflow-actions">
+      <a class="btn secondary" href="{% url 'payroll_preview' payroll.pk %}">Preview slip tersimpan</a>
+      <a class="btn secondary" href="{% url 'payroll_refresh' payroll.pk %}">Hitung ulang absensi</a>
+    </div>
+    <details class="workflow-details workflow-note" {% if attendance_review.changed %}open{% endif %}>
+      <summary>Rincian absensi</summary>
+      <div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>Status</th><th>Bonus</th><th>Keterangan</th></tr></thead><tbody>
+        {% for row in attendance_review.rows %}<tr><td>{{ row.date|date:'d/m/Y' }}</td><td>{{ row.status }}</td><td>{% if row.eligible %}Ya{% else %}Tidak{% endif %}</td><td>{{ row.reason }}</td></tr>{% empty %}<tr><td colspan="4">Belum ada catatan.</td></tr>{% endfor %}
+      </tbody></table></div>
+    </details>
+  </section>
+  {% endif %}
+</div>
+{{ kasbon_owed|json_script:'kasbon-owed-data' }}
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const period = document.getElementById('id_period_type');
+  if (period) {
+    const sync = () => {
+      for (const name of ['start_date', 'end_date', 'month', 'year']) {
+        const field = document.getElementById('id_' + name);
+        if (!field) continue;
+        const rangeField = name === 'start_date' || name === 'end_date';
+        field.closest('.field').hidden = (period.value === 'range') !== rangeField;
+      }
+    };
+    period.addEventListener('change', sync);
+    sync();
+  }
+  const owedData = JSON.parse(document.getElementById('kasbon-owed-data')?.textContent || '{}');
+  const who = document.getElementById('id_employee');
+  const cut = document.getElementById('id_kasbon_deduction');
+  const owedText = document.getElementById('kasbon-owed');
+  const allButton = document.getElementById('kasbon-all');
+  if (who && cut && owedText && allButton) {
+    const money = n => 'Rp' + Math.round(n).toLocaleString('id-ID');
+    const show = () => {
+      const owed = Number(owedData[who.value] || 0);
+      owedText.textContent = !who.value ? 'Pilih karyawan untuk melihat sisa kasbon.' : owed > 0 ? 'Sisa kasbon ' + money(owed) + '. Isi berapa yang dipotong dari gaji ini.' : 'Karyawan ini tidak punya kasbon.';
+      allButton.hidden = !(owed > 0);
+      cut.max = owed > 0 ? String(owed) : '0';
+    };
+    allButton.addEventListener('click', () => { cut.value = Number(owedData[who.value] || 0); cut.focus(); });
+    who.addEventListener('change', show);
+    show();
+  }
+  const button = document.getElementById('add-bonus');
+  const total = document.getElementById('id_extras-TOTAL_FORMS');
+  const template = document.getElementById('bonus-template');
+  const rows = document.getElementById('bonus-rows');
+  if (!button || !total || !template || !rows) return;
+  button.disabled = Number(total.value) >= 50;
+  button.addEventListener('click', () => {
+    const index = Number(total.value);
+    if (index >= 50) return;
+    rows.insertAdjacentHTML('beforeend', template.innerHTML.replace(/__prefix__/g, String(index)));
+    total.value = index + 1;
+    button.disabled = Number(total.value) >= 50;
+    rows.lastElementChild?.querySelector('input:not([type=hidden])')?.focus();
+  });
+})();
+</script>
+{% endblock %}

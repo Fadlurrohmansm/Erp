@@ -1,0 +1,68 @@
+/* Day-off schedule. Quiet week grid; the one moment is the green "Yang masuk" count under each day. 4px grid. */
+.do-page{display:grid;gap:16px;color:var(--c-text);font-variant-numeric:tabular-nums}
+.do-page :is(h1,h2,p,ul){margin:0}
+.do-head{display:grid;gap:4px;max-width:720px}
+.do-head h1{font-size:28px;font-weight:600;letter-spacing:-.02em}
+.do-meta,.do-sub,.do-reason{font-size:13px;line-height:1.45;color:var(--c-text-3)}
+.do-card{min-width:0;padding:20px;border-radius:var(--r-card);background:var(--c-card)}
+.do-card h2{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600}
+.do-count{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 8px;border-radius:12px;background:var(--warn-soft);color:var(--warn);font-size:13px;font-weight:600}
+
+.do-requests,.do-rows{margin-top:8px;padding:0;list-style:none}
+.do-request,.do-row{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:64px;padding:12px 0;border-top:1px solid var(--c-line)}
+.do-request-who{display:grid;gap:2px;min-width:0}
+.do-name{font-size:14px;font-weight:500;color:var(--c-text)}
+.do-reason{color:var(--c-text-2)}
+.do-kind{font-weight:500;color:var(--c-text-2)}
+.do-decide{display:flex;gap:8px;flex-shrink:0}
+.do-decide .btn{min-height:40px}
+.do-status{flex-shrink:0;font-size:13px;font-weight:500;color:var(--c-text-3)}
+.do-status.is-approved{color:var(--g)}
+.do-status.is-rejected{color:var(--bad)}
+
+.do-week-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.do-week-nav{display:flex;align-items:center;gap:4px}
+.do-step,.do-today{display:inline-grid;place-items:center;min-width:36px;height:36px;padding:0 8px;border-radius:10px;color:var(--c-text-2);font-size:13px;font-weight:500;text-decoration:none;transition:background-color .15s var(--ease)}
+.do-step:hover,.do-today:hover{background:var(--c-fill);color:var(--c-text)}
+.do-step .icon{width:18px;height:18px;rotate:90deg}
+.do-step.is-next .icon{rotate:-90deg}
+
+.do-scroll{margin:12px -20px 0;padding:0 20px;overflow-x:auto}
+.do-grid{width:100%;min-width:720px;border-collapse:separate;border-spacing:4px 4px;table-layout:fixed}
+.do-grid th,.do-grid td{padding:0;text-align:center;font-weight:400}
+.do-grid thead th{padding-bottom:4px;color:var(--c-text-3);font-size:13px}
+.do-grid thead th.is-today{color:var(--g)}
+.do-dayname{display:block}
+.do-daynum{display:block;font-size:15px;font-weight:500;color:var(--c-text)}
+.do-grid thead th.is-today .do-daynum{color:var(--g)}
+.do-person-col{width:168px;text-transform:none!important;text-align:left!important;font-size:14px!important;font-weight:500!important;color:var(--c-text)!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.do-grid tbody th{padding-right:8px}
+.do-grid form{margin:0}
+.do-cell{display:grid;place-items:center;width:100%;height:40px;margin:0;padding:0;border:0;border-radius:10px;background:var(--c-fill);color:var(--c-text-3);font:inherit;font-size:13px;font-weight:500}
+button.do-cell{cursor:pointer;transition:background-color .15s var(--ease),color .15s var(--ease)}
+.do-cell .do-add{opacity:0;transition:opacity .15s var(--ease)}
+button.do-cell:hover .do-add,button.do-cell:focus-visible .do-add{opacity:1}
+button.do-cell.is-none:hover,button.do-cell.is-blank:hover{background:var(--c-fill-2);color:var(--c-text-2)}
+.do-cell.is-off{background:var(--c-text);color:#fff}
+button.do-cell.is-off:hover{background:#3a3a3a}
+.do-cell.is-present{background:var(--g-tint);color:var(--g)}
+.do-cell.is-leave,.do-cell.is-sick{background:var(--warn-soft);color:var(--warn)}
+.do-cell.is-absent{background:var(--bad-soft);color:var(--bad)}
+.do-cell.is-before{background:transparent}
+.do-grid td.is-today .do-cell{box-shadow:inset 0 0 0 1px var(--g-bar)}
+.do-grid tfoot th,.do-grid tfoot td{padding-top:8px;border-top:1px solid var(--c-line)}
+.do-grid tfoot th{font-size:13px!important;color:var(--c-text-2)!important}
+.do-in{display:block;font-size:18px;font-weight:600;color:var(--g)}
+.do-off-n{display:block;font-size:13px;color:var(--c-text-3)}
+.do-legend{margin-top:12px}
+
+@media (max-width:720px){
+  .do-card{padding:16px;border-radius:22px}
+  .do-scroll{margin:12px -16px 0;padding:0 16px}
+  .do-person-col{width:112px}
+  .do-cell{height:44px}
+  .do-step,.do-today{min-width:44px;height:44px}
+  .do-request{flex-direction:column;align-items:stretch}
+  .do-decide .btn{flex:1;min-height:44px}
+}
+@media (hover:none){.do-cell .do-add{opacity:.6}}

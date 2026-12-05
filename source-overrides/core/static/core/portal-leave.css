@@ -1,0 +1,33 @@
+/* Portal: izin, sakit and libur requests. Phone first, 44px targets, ERP tokens from visual.css. */
+.staff-leave{display:grid;gap:12px;margin-top:20px}
+.staff-leave .staff-card{padding:16px}
+.staff-leave-next{display:grid;gap:8px}
+.staff-leave-next>span{font-size:13px;color:var(--c-text-3,#6b6b6b)}
+.staff-leave-next ul{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.staff-leave-next li{padding:6px 12px;border-radius:999px;background:var(--c-text,#111);color:#fff;font-size:13px;font-weight:500}
+
+.staff-leave-form{display:grid;gap:12px}
+.staff-leave-form label{display:grid;gap:6px;font-size:13px;font-weight:500;color:var(--c-text-2,#444)}
+.staff-leave-form input[type=date],.staff-leave-form input[type=text]{width:100%;min-height:44px;box-sizing:border-box;font-size:16px}
+.staff-leave-kind{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:0;padding:4px;border:0;border-radius:14px;background:var(--c-fill,#f4f4f4)}
+.staff-leave-kind legend{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.staff-leave-kind label{position:relative;display:block;margin:0}
+.staff-leave-kind input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.staff-leave-kind span{display:grid;place-items:center;min-height:40px;border-radius:10px;color:var(--c-text-2,#444);font-size:14px;font-weight:500;transition:background-color .15s,color .15s}
+.staff-leave-kind input:checked+span{background:#fff;color:var(--c-text,#111);box-shadow:0 0 0 1px var(--c-line-2,#ddd),0 1px 2px rgba(17,17,17,.04)}
+.staff-leave-kind input:focus-visible+span{outline:2px solid var(--g,#1f8a4c);outline-offset:-2px}
+.staff-leave-dates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.staff-leave-send{width:100%;min-height:48px;margin:0}
+
+.staff-leave-list{display:grid;margin:0;padding:4px 16px!important;list-style:none}
+.staff-leave-list li{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 0}
+.staff-leave-list li+li{border-top:1px solid var(--c-line,#eee)}
+.staff-leave-list li>div{display:grid;gap:2px;flex:1;min-width:0}
+.staff-leave-list strong{font-size:14px;font-weight:500}
+.staff-leave-list li>div span{font-size:13px;color:var(--c-text-3,#6b6b6b)}
+.staff-leave-list form{margin:0}
+.staff-leave-status{flex-shrink:0;font-size:13px;font-weight:500;color:var(--c-text-3,#6b6b6b)}
+.staff-leave-status.is-pending{color:var(--warn,#a15c00)}
+.staff-leave-status.is-approved{color:var(--g,#1f8a4c)}
+.staff-leave-status.is-rejected{color:var(--bad,#b42318)}
+.staff-leave-cancel{min-height:44px;padding:0 8px;border:0;background:none;color:var(--c-text-2,#444);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}

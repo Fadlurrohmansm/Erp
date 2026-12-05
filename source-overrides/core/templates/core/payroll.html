@@ -40,6 +40,7 @@
         <div>
           <a class="pr-link" href="{% url 'payroll_deduction_settings' %}">Atur potongan absensi</a>
           <a class="pr-link" href="{% url 'slip_layout_settings' %}">Atur layout slip</a>
+          <a class="pr-link" href="{% url 'kasbon_list' %}">Kasbon karyawan</a>
         </div>
       </details>
     </div>
@@ -95,7 +96,8 @@
                 <div><dt>Bonus manual</dt><dd>{{ p.manual_bonus|rupiah }}</dd></div>
                 {% for item in p.extras.all %}<div><dt>{{ item.description }}</dt><dd>{{ item.amount|rupiah }}</dd></div>{% endfor %}
                 <div><dt>Libur / sakit</dt><dd>{{ p.off_days }}{% if not p.start_date %} dari {{ p.monthly_leave_quota }}{% endif %} libur · {{ p.sick_days }} sakit</dd></div>
-                <div><dt>Potongan manual</dt><dd>{{ p.manual_deduction|rupiah }}</dd></div>
+                {% if p.kasbon_deduction %}<div><dt>Potong kasbon</dt><dd>{{ p.kasbon_deduction|rupiah }}</dd></div>{% endif %}
+                <div><dt>Potongan lain</dt><dd>{{ p.manual_deduction|rupiah }}</dd></div>
                 {% if p.automatic_deduction %}<div><dt>Potongan absensi</dt><dd>{{ p.automatic_deduction|rupiah }}</dd></div>{% endif %}
               </dl>
               <div class="pr-detail-actions" data-slip-download="{% url 'payroll_pdf' p.pk %}">

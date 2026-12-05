@@ -2,7 +2,7 @@
 {% load static erp %}
 {% block title %}Dashboard{% endblock %}
 {% block body_class %}erp-overview{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'core/dashboard.css' %}?v=2">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'core/dashboard.css' %}?v=2"><link rel="stylesheet" href="{% static 'core/target.css' %}?v=1">{% endblock %}
 {% block content %}
 <div class="dash dash-v3">
   <header class="dash-heading dashboard-heading">
@@ -28,10 +28,30 @@
           <div class="dash-hero-foot"><span>Online {{ delivery.online_share|floatformat:0 }}% · POS {{ delivery.offline_share|floatformat:0 }}%</span><span>{{ delivery.orders }} pesanan</span></div>
         </div>
       </section>
+      {% if target %}
+      <section class="dash-card dash-target" aria-labelledby="dash-target-title">
+        <div class="dash-card-head"><h2 id="dash-target-title">Target penjualan</h2><a class="dash-round" href="{% url 'sales_target' %}" aria-label="Atur target penjualan"><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
+        {% if target.daily %}
+        <div class="tg-row">
+          <div class="tg-row-top"><span>Omzet bruto {% if display.today_selected %}hari ini{% else %}{{ delivery.date|date:"d M" }}{% endif %}</span><strong>{{ delivery.gross|rupiah }}</strong></div>
+          <div class="tg-bar is-thin" role="img" aria-label="{{ target.day_pct|floatformat:0 }}% dari target harian"><span class="tg-fill{% if target.day_pct >= 100 %} is-ahead{% endif %}" style="width:{{ target.day_bar|floatformat:'1u' }}%"></span></div>
+          <p class="tg-row-sub">{% if target.day_pct >= 100 %}<b class="is-good">Tercapai</b>{% else %}<b>{{ target.day_pct|floatformat:0 }}%</b>, kurang {{ target.day_left|rupiah }}{% endif %} dari {{ target.daily|rupiah }}</p>
+        </div>
+        {% endif %}
+        {% if target.monthly %}
+        <div class="tg-row">
+          <div class="tg-row-top"><span>{{ target.month_label }} s.d. tgl {{ target.through }}</span><strong>{{ target.month_gross|rupiah }}</strong></div>
+          <div class="tg-bar is-thin" role="img" aria-label="{{ target.month_pct|floatformat:0 }}% dari target bulanan"><span class="tg-fill{% if target.ahead >= 0 %} is-ahead{% endif %}" style="width:{{ target.month_bar|floatformat:'1u' }}%"></span><i class="tg-pace" style="left:{{ target.pace_pct|floatformat:'1u' }}%"></i></div>
+          <p class="tg-row-sub"><b{% if target.ahead >= 0 %} class="is-good"{% endif %}>{{ target.month_pct|floatformat:0 }}%</b> dari {{ target.monthly|rupiah }} · {% if target.ahead >= 0 %}di atas jalur{% else %}di bawah jalur {{ target.ahead|rupiah|cut:"-" }}{% endif %}</p>
+        </div>
+        {% endif %}
+      </section>
+      {% else %}
       <section class="dash-card dash-mini" aria-label="Total omzet tanggal terpilih">
         <div><p class="dash-label">Omzet bruto</p><strong>{{ delivery.gross|rupiah }}</strong></div>
-        <span class="dash-chip">{{ delivery.orders }} pesanan</span>
+        <a class="dash-chip" href="{% url 'sales_target' %}">Atur target</a>
       </section>
+      {% endif %}
     </div>
 
     <section class="dash-card dash-bars" aria-label="Grafik pendapatan bersih">

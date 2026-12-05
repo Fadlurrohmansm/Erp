@@ -100,7 +100,8 @@ def dashboard(request):
     from .daily_report import payout
     branch=getattr(request,'branch',None)
     money_day=payout(delivery['date'], branch.pk if branch else None)
-    return render(request,'core/dashboard.html', {'payout':money_day,'charts':charts,'salary_paid':salary_paid,'attendance_rows':rows,'attendance_month':att_month,'stats':data,'delivery':delivery,'display':display,'month_value':start.strftime('%Y-%m'),'start':start,'recent_sales':Sale.objects.select_related('channel')[:5], 'low_stock':Ingredient.objects.filter(active=True,stock__lte=F('minimum_stock'))[:6], 'active_employees':sum(employee.status == 'active' for employee in employees), 'present_today':len(present_ids), 'today':today})
+    from .sales_target import progress as target_progress
+    return render(request,'core/dashboard.html', {'target':target_progress(delivery['date'], delivery['gross']),'payout':money_day,'charts':charts,'salary_paid':salary_paid,'attendance_rows':rows,'attendance_month':att_month,'stats':data,'delivery':delivery,'display':display,'month_value':start.strftime('%Y-%m'),'start':start,'recent_sales':Sale.objects.select_related('channel')[:5], 'low_stock':Ingredient.objects.filter(active=True,stock__lte=F('minimum_stock'))[:6], 'active_employees':sum(employee.status == 'active' for employee in employees), 'present_today':len(present_ids), 'today':today})
 
 
 @login_required

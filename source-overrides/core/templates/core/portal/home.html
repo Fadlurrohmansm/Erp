@@ -1,5 +1,6 @@
 {% extends 'core/portal/shell.html' %}
-{% load i18n %}
+{% load i18n static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'core/portal-leave.css' %}?v=1">{% endblock %}
 {% block content %}
 <header class="staff-header">
   <div><div class="staff-brand"><span class="staff-mark" aria-hidden="true"></span>{{ business.name|default:'Seblak Sayank' }}</div><h1>Absensi</h1></div>
@@ -59,6 +60,44 @@
       <dd>{{ employee.tenure }}</dd>
     </div>
   </dl>
+</section>
+<section class="staff-leave" id="izin" aria-labelledby="staff-leave-title">
+  <div class="staff-summary-heading">
+    <h2 id="staff-leave-title">Izin, sakit dan libur</h2>
+    <p>Ajukan dari sini. Setelah owner setuju, tanggalnya masuk ke absensi.</p>
+  </div>
+  {% if upcoming_off %}
+  <div class="staff-card staff-leave-next">
+    <span>Jadwal libur 2 minggu ke depan</span>
+    <ul>{% language 'id' %}{% for d in upcoming_off %}<li>{{ d|date:'D, j M' }}</li>{% endfor %}{% endlanguage %}</ul>
+  </div>
+  {% endif %}
+  <form class="staff-card staff-leave-form" method="post" action="{% url 'employee_portal:leave_request' %}">
+    {% csrf_token %}
+    <fieldset class="staff-leave-kind">
+      <legend>Jenis</legend>
+      {% for choice in leave_form.kind %}<label>{{ choice.tag }}<span>{{ choice.choice_label }}</span></label>{% endfor %}
+    </fieldset>
+    <div class="staff-leave-dates">
+      <label>Dari tanggal{{ leave_form.start_date }}</label>
+      <label>Sampai tanggal{{ leave_form.end_date }}</label>
+    </div>
+    <label class="staff-leave-reason">Alasan{{ leave_form.reason }}</label>
+    <button type="submit" class="staff-action staff-leave-send">Kirim pengajuan</button>
+  </form>
+  {% if leave_requests %}
+  <ul class="staff-card staff-leave-list">
+    {% language 'id' %}
+    {% for r in leave_requests %}
+    <li>
+      <div><strong>{{ r.get_kind_display }}</strong><span>{{ r.start_date|date:'j M' }}{% if r.days > 1 %} – {{ r.end_date|date:'j M' }} · {{ r.days }} hari{% endif %}</span></div>
+      <span class="staff-leave-status is-{{ r.status }}">{{ r.get_status_display }}</span>
+      {% if r.status == 'pending' %}<form method="post" action="{% url 'employee_portal:leave_cancel' r.pk %}">{% csrf_token %}<button type="submit" class="staff-leave-cancel">Batalkan</button></form>{% endif %}
+    </li>
+    {% endfor %}
+    {% endlanguage %}
+  </ul>
+  {% endif %}
 </section>
 {% if pos_url %}<a class="staff-card" href="{{ pos_url }}" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;color:inherit;text-decoration:none"><span><strong>Sayank POS</strong><br><small>Aplikasi kasir: absen, shift dan penjualan</small></span><span aria-hidden="true">&rarr;</span></a>{% endif %}
 {% include 'core/portal/install.html' %}
