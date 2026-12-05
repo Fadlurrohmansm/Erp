@@ -35,9 +35,6 @@ h2{font-weight:600;letter-spacing:-.01em}
 .hpp-kpis small,.pr-metric dt{color:var(--c-text-3);font-size:13px;font-weight:500}
 .hpp-kpis strong,.pr-metric dd{font-size:clamp(22px,2.3vw,30px);font-weight:500;letter-spacing:-.02em;color:var(--c-text);font-variant-numeric:tabular-nums}
 .pr-metric{border:0;border-radius:var(--r-inner);background:var(--c-fill)}
-.pr-metric-main{background:linear-gradient(135deg,var(--g),var(--g-3))!important;border:0!important}
-.pr-metric-main dt{color:rgba(255,255,255,.75)}
-.pr-metric-main dd{color:#fff}
 .mini-stat,.salary-payment-summary>div,.daily-sales-totals>div,.staff-stat,.dash-split>div,.dash-kpis>div,.dash-daily-metrics>div{background:var(--c-fill);border:0;border-radius:var(--r-inner)}
 .daily-net-headline{background:linear-gradient(135deg,var(--g),var(--g-3))!important;border:0!important;color:#fff}
 .daily-net-headline strong{color:#fff!important}
@@ -231,8 +228,6 @@ input[type=checkbox],input[type=radio]{accent-color:var(--g)}
 .dash-v3 .dash-grid{gap:18px}
 
 /* ---------- 7. Reports, attendance, payroll ---------- */
-.report-row.final{background:linear-gradient(135deg,var(--g),var(--g-3))!important;color:#fff!important;border:0!important;border-radius:18px}
-.report-row.final>:last-child{color:#fff!important;font-size:20px!important;font-weight:600!important}
 .report-row>:last-child,.channel-row strong,.table-wrap td.number{font-family:inherit!important}
 body.erp-attendance{background:var(--c-bg)}
 .att-button{border-radius:999px!important}

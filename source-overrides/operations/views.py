@@ -330,6 +330,18 @@ def expense_cancel(request,pk):
     return render(request,'core/generic_form.html',{'form':form,'page_title':'Batalkan pengeluaran','description':expense.description,'back_url':reverse('expense_list')})
 
 
+def _report_breakdown(data):
+    """Where each rupiah of gross sales went: platform cuts, HPP, costs, payroll and what is left as profit."""
+    zero=Decimal(0)
+    parts=[('fee','Potongan platform',data['vouchers']+data['commissions']+data['other_fees']),
+           ('cost','HPP',data['cost']),('exp','Biaya operasional',data['expenses']),('pay','Payroll',data['payroll'])]
+    if data['inventory_adjustment']<0:parts.append(('adj','Penyesuaian stok',-data['inventory_adjustment']))
+    if data['profit']>0:parts.append(('profit','Laba',data['profit']))
+    parts=[(k,l,a) for k,l,a in parts if a>0]
+    total=sum((a for _,_,a in parts),zero)
+    return [{'key':k,'label':l,'amount':a,'pct':a/total*100} for k,l,a in parts] if total else []
+
+
 @login_required
 def reports(request):
     from datetime import date
@@ -354,7 +366,7 @@ def reports(request):
         writer.writerow(['Dasar HPP', 'Memuat estimasi HPP otomatis; laba masih estimasi' if data['estimated_hpp'] else 'HPP tercatat'])
         for label,key in [('Penjualan bruto','subtotal'),('Subsidi voucher','vouchers'),('Komisi platform','commissions'),('Biaya lain','other_fees'),('Pendapatan bersih','revenue'),('HPP terjual','cost'),('Laba kotor','gross_profit'),('Biaya operasional','expenses'),('Payroll periode','payroll'),('Penyesuaian persediaan (+/-)','inventory_adjustment'),('Laba operasional','profit'),('Pembelian persediaan (informasi)','purchases')]:writer.writerow([label,data[key]])
         return response
-    return render(request,'operations/reports.html',{'stats':data,'month_value':start.strftime('%Y-%m'),'start':start,'categories':dict(Expense.CATEGORIES),'daily':daily,'day_value':start.isoformat()})
+    return render(request,'operations/reports.html',{'breakdown':_report_breakdown(data),'stats':data,'month_value':start.strftime('%Y-%m'),'start':start,'categories':dict(Expense.CATEGORIES),'daily':daily,'day_value':start.isoformat()})
 
 
 @login_required

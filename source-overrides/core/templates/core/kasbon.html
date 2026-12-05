@@ -1,12 +1,18 @@
 {% extends 'core/base.html' %}
 {% load erp static i18n %}
 {% block title %}Kasbon{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'core/kasbon.css' %}?v=3">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'core/kasbon.css' %}?v=4">{% endblock %}
 {% block content %}{% language 'id' %}
 <div class="kb-page">
   <header class="kb-head">
-    {% if selected_branch %}<p class="kb-meta">{{ selected_branch.name }}</p>{% endif %}
-    <h1>Kasbon</h1>
+    <div class="kb-head-text">
+      {% if selected_branch %}<p class="kb-meta">{{ selected_branch.name }}</p>{% endif %}
+      <h1>Kasbon</h1>
+    </div>
+    <nav class="kb-shortcuts" aria-label="Pengaturan gaji">
+      <a class="kb-chip" href="{% url 'payroll_list' %}">Payroll</a>
+      <a class="kb-chip" href="{% url 'role_list' %}">Jabatan & gaji</a>
+    </nav>
   </header>
 
   <div class="kb-top">

@@ -1,7 +1,11 @@
 /* Kasbon page. Quiet cards on the grey canvas; the one moment is the repaid bar per employee. 4px grid. */
-.kb-page{display:grid;gap:16px;color:var(--c-text);font-variant-numeric:tabular-nums}
+.kb-page{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;color:var(--c-text);font-variant-numeric:tabular-nums}
 .kb-page :is(h1,h2,p,dl,dd,ul){margin:0}
-.kb-head{display:grid;gap:4px}
+.kb-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px}
+.kb-head-text{display:grid;gap:4px;min-width:0;max-width:720px}
+.kb-shortcuts{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+.kb-chip{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border-radius:999px;background:var(--c-card);color:var(--c-text-2);font-size:14px;font-weight:500;white-space:nowrap;text-decoration:none;transition:background-color .15s var(--ease),color .15s var(--ease)}
+.kb-chip:hover{background:var(--c-fill);color:var(--c-text)}
 .kb-head h1{font-size:28px;font-weight:600;letter-spacing:-.02em}
 .kb-meta,.kb-note,.kb-help,.kb-person-sub,.kb-sub,.kb-date,.kb-empty{font-size:13px;line-height:1.45;color:var(--c-text-3)}
 .kb-card{min-width:0;padding:20px;border-radius:var(--r-card);background:var(--c-card)}
@@ -61,4 +65,10 @@
   .kb-act{grid-column:1/-1;justify-content:flex-start;margin-left:-10px}
   .kb-link,.kb-void>summary{min-height:44px}
   .kb-void form{left:0;right:auto;width:min(280px,80vw)}
+}
+@media (max-width:720px){
+  .kb-head h1{font-size:26px}
+  .kb-shortcuts{flex-wrap:nowrap;width:calc(100% + 32px);margin:0 -16px;padding:0 16px;overflow-x:auto;scrollbar-width:none}
+  .kb-shortcuts::-webkit-scrollbar{display:none}
+  .kb-chip{flex:none}
 }

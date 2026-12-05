@@ -288,7 +288,14 @@ def attendance_list(request):
     shared_quota=bool(quota_policy and quota_policy.quota_mode=='shared')
     quota_statuses=['off','leave','sick'] if shared_quota else ['off']
     used_quota=sum(r.status in quota_statuses for r in records_by_day.values())
+    statuses=[r.status for r in records_by_day.values()]
+    tally=[{'key':key,'label':label,'count':sum(s in keys for s in statuses)} for key,label,keys in (
+        ('present','Masuk',('present','late')),('off','Libur',('off',)),('leave','Izin',('leave',)),
+        ('sick','Sakit',('sick',)),('absent','Tidak hadir',('absent',)))]
     return render(request, "core/attendance.html", {
+        "tally": tally,
+        "punctual_days": sum(1 for r in records_by_day.values() if r.status == 'present' and r.punctual),
+        "today": today,
         "employees": employees,
         "employee": employee,
         "year": year,
@@ -385,9 +392,14 @@ def payroll_list(request):
     from .payments import payment_summary
     paid_start,paid_end=period(request.GET.get("paid_month"))
     paid_summary=payment_summary(paid_start,paid_end)
+    payrolls = list(payrolls)
+    unpaid = [p for p in payrolls if not p.active_payment]
     return render(request, "core/payroll.html", {
         "paid_summary":paid_summary,
         "payrolls": payrolls,
+        "unpaid_count": len(unpaid),
+        "unpaid_total": sum((p.net_salary for p in unpaid), Decimal(0)),
+        "paid_month_label": f"{dict(Payroll.MONTH_CHOICES)[paid_start.month]} {paid_start.year}",
         "query": query,
         "selected_month": month,
         "selected_year": year,
@@ -686,7 +698,9 @@ def payroll_pdf(request, payroll_id):
 
 @login_required
 def role_list(request):
-    return render(request,'core/roles.html',{'roles':JobRole.objects.all()})
+    from django.db.models import Count
+    roles=JobRole.objects.annotate(staff=Count('employee',filter=Q(employee__status='active')))
+    return render(request,'core/roles.html',{'roles':roles})
 
 @login_required
 def role_form(request,role_id=None):

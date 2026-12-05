@@ -1,13 +1,19 @@
 {% extends 'core/base.html' %}
 {% load erp static i18n %}
 {% block title %}Jadwal libur{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'core/day-off.css' %}?v=2">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'core/day-off.css' %}?v=3">{% endblock %}
 {% block content %}{% language 'id' %}
 <div class="do-page">
   <header class="do-head">
-    {% if selected_branch %}<p class="do-meta">{{ selected_branch.name }}</p>{% endif %}
-    <h1>Jadwal libur</h1>
-    <p class="do-meta">Jam kerja sama untuk semua. Tandai siapa yang libur; izin dan sakit dari HP karyawan masuk setelah disetujui.</p>
+    <div class="do-head-text">
+      {% if selected_branch %}<p class="do-meta">{{ selected_branch.name }}</p>{% endif %}
+      <h1>Jadwal libur</h1>
+      <p class="do-meta">Jam kerja sama untuk semua. Tandai siapa yang libur; izin dan sakit dari HP karyawan masuk setelah disetujui.</p>
+    </div>
+    <nav class="do-shortcuts" aria-label="Absensi">
+      <a class="do-chip" href="{% url 'attendance_list' %}">Absensi</a>
+      <a class="do-chip" href="{% url 'employee_list' %}">Karyawan</a>
+    </nav>
   </header>
 
   {% if pending %}

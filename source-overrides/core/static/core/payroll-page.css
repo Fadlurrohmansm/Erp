@@ -1,0 +1,164 @@
+/* Payroll and Jabatan & gaji. Quiet white cards on the grey canvas, statement rows, one figure per card.
+   The one moment is "Gaji dibayar". 4px grid, 44px targets on phone. Shared by roles.html (jb-*). */
+.py-page,.jb-page{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;color:var(--c-text);font-variant-numeric:tabular-nums}
+:is(.py-page,.jb-page) :is(h1,h2,h3,p,dl,dd,ul){margin:0}
+.py-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+.py-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px}
+.py-head-text{display:grid;gap:4px}
+.py-head h1{font-size:28px;font-weight:600;letter-spacing:-.02em;line-height:1.15}
+.py-head p.py-lede{max-width:560px}
+.py-head-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.py-shortcuts{display:flex;flex-wrap:wrap;gap:8px}
+.py-chip{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border-radius:999px;background:var(--c-card);color:var(--c-text-2);font-size:14px;font-weight:500;text-decoration:none;cursor:pointer;list-style:none;transition:background-color .15s var(--ease),color .15s var(--ease)}
+.py-chip:hover{color:var(--c-text);background:var(--c-fill)}
+.py-more{position:relative}
+.py-more>summary::-webkit-details-marker{display:none}
+.main-content .py-more>summary::before,.main-content .py-more>summary::after,.main-content .py-detail>summary::before{content:none!important;display:none!important}
+.py-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:20;display:grid;min-width:220px;padding:6px;border-radius:16px;background:var(--c-card);box-shadow:0 0 0 1px var(--c-line-2),0 12px 28px rgba(17,17,17,.1)}
+.py-pop a{display:flex;align-items:center;min-height:40px;padding:0 12px;border-radius:10px;font-size:14px;color:var(--c-text);text-decoration:none}
+.py-pop a:hover{background:var(--c-fill)}
+.btn.py-new,.btn.jb-new{min-height:40px;padding:0 20px;border-radius:999px}
+
+.py-meta,.py-sub,.py-date{font-size:13px;line-height:1.45;color:var(--c-text-3)}
+.py-link{color:var(--g);font-weight:500;text-decoration:none}
+.py-link:hover{text-decoration:underline;text-underline-offset:3px}
+.py-card{min-width:0;padding:20px;border-radius:var(--r-card);background:var(--c-card)}
+.py-card h2{font-size:15px;font-weight:600;color:var(--c-text)}
+.py-card-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;min-height:40px}
+.py-count{display:inline-block;min-width:24px;margin-left:6px;padding:1px 8px;border-radius:999px;background:var(--c-fill);font-size:12px;font-weight:500;color:var(--c-text-2);text-align:center}
+
+/* buttons: one quiet style for everything secondary */
+.py-ghost{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 14px;border:0;border-radius:999px;background:var(--c-fill);color:var(--c-text);font:inherit;font-size:13px;font-weight:500;white-space:nowrap;text-decoration:none;cursor:pointer;transition:background-color .15s var(--ease),transform .1s var(--ease)}
+.py-ghost:hover{background:var(--c-fill-2)}
+.py-ghost:active{transform:scale(.97)}
+.py-ghost:disabled{opacity:.5;cursor:default}
+.py-ghost svg{width:16px;height:16px}
+.py-danger{color:var(--bad)}
+.py-danger:hover{background:var(--bad-soft)}
+
+/* top: paid moment + due */
+.py-top{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px}
+.py-paid,.py-due{display:flex;flex-direction:column;gap:8px}
+.py-figure{display:block;margin-top:8px;font-size:clamp(32px,3.4vw,44px);font-weight:600;line-height:1.05;letter-spacing:-.025em}
+.py-figure.is-second{font-size:clamp(24px,2.4vw,32px);color:var(--c-text-2)}
+.py-due.has-due .py-figure{color:var(--c-text)}
+.py-due.has-due h2::after{content:"";display:inline-block;width:8px;height:8px;margin-left:8px;border-radius:50%;background:var(--warn);vertical-align:1px}
+.py-month{display:flex;align-items:center;gap:6px}
+.py-month input{height:36px;min-height:36px;padding:0 12px;border:0;border-radius:999px;background:var(--c-fill);font:inherit;font-size:13px;color:var(--c-text)}
+
+/* filter */
+.py-filter{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) 120px auto;align-items:end;gap:8px 12px;margin:12px 0 4px}
+.py-field{display:grid;gap:4px;min-width:0}
+.py-field>span{font-size:13px;font-weight:500;color:var(--c-text-2)}
+.py-field :is(input,select){width:100%;height:40px;min-height:40px;padding:0 14px;border:1px solid var(--c-line-2);border-radius:12px;background:var(--c-card);font:inherit;font-size:14px;color:var(--c-text)}
+.py-field :is(input,select):focus{outline:2px solid var(--g);outline-offset:1px;border-color:transparent}
+.py-filter-actions{display:flex;align-items:center;gap:12px;min-height:40px}
+.py-filter-actions .py-ghost{min-height:40px;padding:0 18px}
+
+/* slip list */
+.py-list,.py-rows{margin:8px 0 0;padding:0;list-style:none}
+.py-slip{border-top:1px solid var(--c-line)}
+.py-slip-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px 20px;padding:14px 0 6px}
+.py-who{display:grid;gap:2px;min-width:0}
+.py-name{font-size:15px;font-weight:500;color:var(--c-text);overflow-wrap:anywhere}
+.py-amount{display:grid;justify-items:end;gap:2px}
+.py-net{font-size:17px;font-weight:600;letter-spacing:-.01em;white-space:nowrap}
+.py-status{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--warn);white-space:nowrap}
+.py-status::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.py-slip.is-paid .py-status{color:var(--g)}
+.py-slip-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:228px}
+.btn.py-pay{min-height:36px;padding:0 16px;border-radius:999px;font-size:13px}
+.py-detail{padding:0 0 10px}
+.py-detail>summary{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 10px 0 0;font-size:13px;font-weight:500;color:var(--c-text-3);cursor:pointer;list-style:none}
+.py-detail>summary::-webkit-details-marker{display:none}
+.py-detail>summary::after{content:"";width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg) translateY(-2px);transition:transform .2s var(--ease)}
+.py-detail[open]>summary::after{transform:rotate(-135deg) translate(-1px,-1px)}
+.py-detail>summary:hover{color:var(--c-text)}
+.py-detail-body{display:grid;gap:8px;max-width:560px;margin-top:4px;padding:12px 16px;border-radius:var(--r-inner);background:var(--c-fill)}
+.py-lines>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:6px 0;border-top:1px solid var(--c-line)}
+.py-lines>div:first-child{border-top:0}
+.py-lines dt{font-size:14px;color:var(--c-text-2)}
+.py-lines dt small{font-size:12px;color:var(--c-text-3)}
+.py-lines dd{font-size:14px;font-weight:500;white-space:nowrap}
+.py-lines .is-minus dd{color:var(--bad)}
+.py-lines .is-total{margin-top:2px;border-top:1px solid var(--c-line-2)}
+.py-lines .is-total :is(dt,dd){font-size:15px;font-weight:600;color:var(--c-text)}
+.py-detail-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-top:4px}
+.py-detail-actions .py-ghost{background:var(--c-card)}
+.py-detail-actions .py-ghost:hover{background:var(--c-fill-2)}
+.py-detail-actions .py-danger{margin-left:auto}
+.py-detail-actions .slip-download-status{flex-basis:100%}
+.py-detail-actions .slip-download-status:empty{display:none}
+.py-empty{display:grid;gap:4px;margin-top:8px;padding:28px 16px;border-radius:var(--r-inner);background:var(--c-fill);text-align:center}
+.py-empty-line{margin-top:12px}
+
+/* history */
+.py-hrow{display:grid;grid-template-columns:104px minmax(0,1fr) auto 96px;align-items:center;gap:4px 16px;min-height:56px;padding:8px 0;border-top:1px solid var(--c-line)}
+.py-hamount{font-size:15px;font-weight:500;white-space:nowrap;text-align:right}
+.py-hrow.is-void :is(.py-name,.py-hamount){color:var(--c-text-3);text-decoration:line-through}
+.py-hact{display:flex;justify-content:flex-end}
+
+/* Jabatan & gaji */
+.jb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.jb-role{display:flex;flex-direction:column;gap:12px;min-width:0;padding:20px;border-radius:var(--r-card);background:var(--c-card)}
+.jb-role-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.jb-role h2{font-size:17px;font-weight:600;letter-spacing:-.01em;overflow-wrap:anywhere}
+.jb-scheme{flex:none;padding:3px 10px;border-radius:999px;background:var(--c-fill);font-size:12px;font-weight:500;color:var(--c-text-2)}
+.jb-scheme.is-daily{background:var(--g-soft);color:var(--g)}
+.jb-rate{display:grid;gap:2px}
+.jb-rate strong{font-size:28px;font-weight:600;line-height:1.1;letter-spacing:-.02em}
+.jb-rate span{font-size:13px;color:var(--c-text-3)}
+.jb-lines>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;min-height:36px;padding:8px 0;border-top:1px solid var(--c-line)}
+.jb-lines dt{font-size:14px;color:var(--c-text-2)}
+.jb-lines dd{font-size:14px;font-weight:500;white-space:nowrap}
+.jb-actions{display:flex;gap:8px;margin-top:auto}
+.jb-actions .py-ghost:first-child{flex:1}
+.jb-add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:220px;padding:20px;border:1.5px dashed var(--c-line-2);border-radius:var(--r-card);color:var(--c-text-2);font-size:14px;font-weight:500;text-decoration:none;text-align:center;transition:border-color .15s var(--ease),color .15s var(--ease),background-color .15s var(--ease)}
+.jb-add:hover{border-color:var(--g);color:var(--g);background:var(--c-card)}
+.jb-add-plus{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--c-card);font-size:22px;line-height:1;color:var(--g)}
+.jb-note{font-size:13px;line-height:1.5;color:var(--c-text-3)}
+
+@media (max-width:1100px){
+  .py-filter{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 110px}
+  .py-filter .py-search{grid-column:1/-1}
+  .py-slip-actions{min-width:0}
+}
+@media (max-width:900px){.py-top{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:720px){
+  .py-head{align-items:stretch}
+  .py-head h1{font-size:26px}
+  .py-head-actions{display:grid;grid-template-columns:minmax(0,1fr);width:100%}
+  .py-shortcuts{order:2;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px}
+  .py-shortcuts::-webkit-scrollbar{display:none}
+  .py-chip{min-height:40px;flex:none}
+  .py-more{position:static}
+  .py-pop{left:16px;right:16px;top:auto;margin-top:6px}
+  .btn.py-new,.btn.jb-new{width:100%;min-height:48px;justify-content:center}
+  .py-card{padding:16px;border-radius:22px}
+  .py-card-head{align-items:flex-start;flex-direction:column}
+  .py-month{width:100%}
+  .py-month input{flex:1;height:44px;min-height:44px;font-size:16px}
+  .py-month .py-ghost{min-height:44px}
+  .py-figure{font-size:36px}
+  .py-figure.is-second{font-size:26px}
+  .py-filter{grid-template-columns:minmax(0,1fr) 104px}
+  .py-filter .py-search{grid-column:1/-1}
+  .py-field :is(input,select){height:44px;min-height:44px;font-size:16px}
+  .py-filter-actions{grid-column:1/-1}
+  .py-filter-actions .py-ghost{flex:1;min-height:44px}
+  .py-slip-row{grid-template-columns:minmax(0,1fr) auto;padding-top:14px}
+  .py-slip-actions{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px}
+  .py-slip-actions :is(.btn,.py-ghost){min-height:44px;font-size:14px}
+  .py-detail>summary{min-height:44px}
+  .py-detail-body{padding:12px}
+  .py-detail-actions .py-ghost{min-height:44px}
+  .py-hrow{grid-template-columns:minmax(0,1fr) auto;gap:2px 12px}
+  .py-date{grid-column:1/-1}
+  .py-hact{grid-column:1/-1;justify-content:flex-start}
+  .py-hact .py-ghost{min-height:44px}
+  .jb-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+  .jb-role{padding:16px;border-radius:22px}
+  .jb-actions .py-ghost{min-height:44px;font-size:14px}
+  .jb-add{min-height:96px;flex-direction:row}
+}

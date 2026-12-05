@@ -1,1 +1,117 @@
-{% extends 'core/base.html' %}{% load erp %}{% block title %}Laporan keuangan{% endblock %}{% block breadcrumb %}Laporan keuangan{% endblock %}{% block content %}<div class="page-heading"><div><h1>Laporan keuangan</h1><p class="subtext">Laporan laba operasional · {% if daily %}{{ start|date:'d/m/Y' }}{% else %}{{ start|date:'m/Y' }}{% endif %} · Berdasarkan transaksi yang tercatat.</p></div></div><section class="panel report-controls no-print"><form method="get" class="report-filter-form"><label>Jenis laporan<select name="mode" id="report-mode"><option value="monthly">Bulanan</option><option value="daily" {% if daily %}selected{% endif %}>Harian</option></select></label><label data-report-period="daily" {% if not daily %}hidden{% endif %}>Tanggal<input type="date" name="day" value="{{ day_value }}" aria-label="Tanggal laporan"></label><label data-report-period="monthly" {% if daily %}hidden{% endif %}>Bulan<input type="month" name="month" value="{{ month_value }}" aria-label="Bulan laporan"></label><button class="btn secondary" type="submit">Tampilkan</button></form><div class="report-export-actions"><a class="btn" href="?mode={% if daily %}daily{% else %}monthly{% endif %}&day={{ day_value }}&month={{ month_value }}&export=csv">Unduh CSV</a><button class="btn secondary" type="button" data-print>Cetak</button></div></section><div class="grid-main"><section class="panel"><div class="panel-head"><h2>Laba rugi operasional</h2><span class="pill neutral">{{ stats.orders }} pesanan</span></div><div class="report-row"><span>Penjualan bruto</span><strong>{{ stats.subtotal|rupiah }}</strong></div><div class="report-row"><span>Subsidi voucher</span><span>− {{ stats.vouchers|rupiah }}</span></div><div class="report-row"><span>Komisi platform</span><span>− {{ stats.commissions|rupiah }}</span></div><div class="report-row"><span>Biaya lain</span><span>− {{ stats.other_fees|rupiah }}</span></div><div class="report-row group"><span>Pendapatan bersih</span><strong>{{ stats.revenue|rupiah }}</strong></div><div class="report-row"><span>HPP menu terjual<small>Total HPP POS untuk rekap; HPP historis untuk transaksi lama</small></span><span>− {{ stats.cost|rupiah }}</span></div><div class="report-row group"><span>Laba kotor</span><strong>{{ stats.gross_profit|rupiah }}</strong></div><div class="report-row"><span>Biaya operasional</span><span>− {{ stats.expenses|rupiah }}</span></div><div class="report-row"><span>Payroll periode<small>{% if daily %}Dibukukan pada tanggal akhir periode; payroll bulanan pada hari terakhir bulan{% else %}Gaji bersih payroll; rentang tanggal dibukukan pada bulan tanggal akhir{% endif %}</small></span><span>− {{ stats.payroll|rupiah }}</span></div><div class="report-row"><span>Penyesuaian persediaan<small>{% if stats.has_recaps %}Tidak dibebankan pada periode rekap POS agar HPP tidak ganda{% else %}Selisih opname bernilai positif / negatif{% endif %}</small></span><span>{{ stats.inventory_adjustment|rupiah }}</span></div><div class="report-row final"><span>Laba operasional</span><strong>{{ stats.profit|rupiah }}</strong></div><div class="info-banner">Laporan ini bukan saldo kas. Pembelian menambah persediaan; biaya bahan diakui saat menu terjual. Pajak, penyusutan, utang/piutang, dan pengambilan pemilik belum dimodelkan.</div></section><div><section class="panel"><div class="panel-head"><h2>Gambaran periode</h2></div><div class="report-row"><span>Margin operasional</span><strong>{{ stats.margin|floatformat:1 }}%</strong></div><div class="report-row"><span>Pembelian bahan<small>Informasi, bukan biaya tambahan</small></span><strong>{{ stats.purchases|rupiah }}</strong></div><div class="report-row"><span>Nilai stok saat ini<small>Bukan posisi akhir bulan historis</small></span><strong>{{ stats.inventory_value|rupiah }}</strong></div></section><section class="panel"><div class="panel-head"><h2>Kanal penjualan</h2></div>{% for c in stats.channels %}<div class="channel-row"><span class="channel-name"><span class="channel-dot" data-channel="{{ c.channel_name }}"></span>{{ c.channel_name }}</span><strong>{{ c.total|rupiah }}</strong></div>{% empty %}<div class="empty">Belum ada penjualan.</div>{% endfor %}</section><div class="info-banner warning">Lengkapi seluruh absensi, payroll, pengeluaran, dan HPP menu sebelum memakai angka laba untuk mengambil keputusan.</div></div></div>{% endblock %}
+{% extends 'core/base.html' %}
+{% load erp static i18n %}
+{% block title %}Laporan keuangan{% endblock %}
+{% block breadcrumb %}Laporan keuangan{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'core/report-page.css' %}?v=1">{% endblock %}
+{% block content %}{% language 'id' %}
+<div class="lr-page">
+  <header class="lr-head">
+    <div class="lr-head-text">
+      <p class="lr-meta">{{ selected_branch.name|default:'Laporan laba operasional' }}</p>
+      <h1>Laporan keuangan</h1>
+      <p class="lr-meta">Laba operasional {% if daily %}{{ start|date:'l, j F Y' }}{% else %}{{ start|date:'F Y' }}{% endif %} dari transaksi yang tercatat</p>
+    </div>
+    <div class="lr-head-actions no-print">
+      <a class="lr-chip" href="{% url 'balance_sheet' %}">Neraca & arus kas</a>
+      <a class="lr-chip" href="?mode={% if daily %}daily{% else %}monthly{% endif %}&day={{ day_value }}&month={{ month_value }}&export=csv">Unduh CSV</a>
+      <button class="lr-chip" type="button" data-print>Cetak</button>
+    </div>
+  </header>
+
+  <section class="lr-card lr-controls report-controls no-print" aria-label="Pilih periode">
+    <form method="get" class="lr-filter">
+      <label class="lr-field"><span>Jenis laporan</span>
+        <select name="mode" id="report-mode">
+          <option value="monthly">Bulanan</option>
+          <option value="daily" {% if daily %}selected{% endif %}>Harian</option>
+        </select>
+      </label>
+      <label class="lr-field" data-report-period="daily" {% if not daily %}hidden{% endif %}><span>Tanggal</span>
+        <input type="date" name="day" value="{{ day_value }}" aria-label="Tanggal laporan">
+      </label>
+      <label class="lr-field" data-report-period="monthly" {% if daily %}hidden{% endif %}><span>Bulan</span>
+        <input type="month" name="month" value="{{ month_value }}" aria-label="Bulan laporan">
+      </label>
+      <button class="lr-ghost" type="submit">Tampilkan</button>
+    </form>
+  </section>
+
+  <section class="lr-card lr-hero" aria-labelledby="lr-profit-title">
+    <div class="lr-hero-top">
+      <div class="lr-hero-figure">
+        <h2 id="lr-profit-title">{% if stats.profit < 0 %}Rugi operasional{% else %}Laba operasional{% endif %}</h2>
+        <strong class="lr-figure{% if stats.profit < 0 %} is-loss{% endif %}">{{ stats.profit|rupiah }}</strong>
+        <p class="lr-meta">Margin {{ stats.margin|floatformat:1 }}% dari pendapatan bersih {{ stats.revenue|rupiah }} · {{ stats.orders }} pesanan</p>
+      </div>
+      <dl class="lr-hero-lines">
+        <div><dt>Penjualan bruto</dt><dd>{{ stats.subtotal|rupiah }}</dd></div>
+        <div><dt>Laba kotor</dt><dd>{{ stats.gross_profit|rupiah }}</dd></div>
+      </dl>
+    </div>
+    {% if breakdown %}
+    <div class="lr-split">
+      <p class="lr-split-title">Ke mana uang penjualan pergi</p>
+      <div class="lr-bar" role="img" aria-label="{% for b in breakdown %}{{ b.label }} {{ b.pct|floatformat:0 }}%{% if not forloop.last %}, {% endif %}{% endfor %}">
+        {% for b in breakdown %}<span class="is-{{ b.key }}" style="flex-basis:{{ b.pct|floatformat:'2u' }}%"></span>{% endfor %}
+      </div>
+      <ul class="lr-keys">
+        {% for b in breakdown %}<li class="is-{{ b.key }}"><span class="lr-key-label">{{ b.label }}</span><span class="lr-key-pct">{{ b.pct|floatformat:0 }}%</span><span class="lr-key-amt">{{ b.amount|rupiah }}</span></li>{% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+  </section>
+
+  <div class="lr-grid">
+    <section class="lr-card lr-statement" aria-labelledby="lr-pl-title">
+      <div class="lr-card-head">
+        <h2 id="lr-pl-title">Laba rugi</h2>
+        <span class="lr-count">{{ stats.orders }} pesanan</span>
+      </div>
+      <dl class="lr-rows">
+        <div class="lr-row"><dt>Penjualan bruto</dt><dd>{{ stats.subtotal|rupiah }}</dd></div>
+        <div class="lr-row is-minus"><dt>Subsidi voucher</dt><dd>−{{ stats.vouchers|rupiah }}</dd></div>
+        <div class="lr-row is-minus"><dt>Komisi platform</dt><dd>−{{ stats.commissions|rupiah }}</dd></div>
+        <div class="lr-row is-minus"><dt>Biaya lain</dt><dd>−{{ stats.other_fees|rupiah }}</dd></div>
+        <div class="lr-row is-sub"><dt>Pendapatan bersih</dt><dd>{{ stats.revenue|rupiah }}</dd></div>
+        <div class="lr-row is-minus"><dt>HPP menu terjual<small>Total HPP POS untuk rekap; HPP historis untuk transaksi lama</small></dt><dd>−{{ stats.cost|rupiah }}</dd></div>
+        <div class="lr-row is-sub"><dt>Laba kotor</dt><dd>{{ stats.gross_profit|rupiah }}</dd></div>
+        <div class="lr-row is-minus"><dt>Biaya operasional</dt><dd>−{{ stats.expenses|rupiah }}</dd></div>
+        <div class="lr-row is-minus"><dt>Payroll periode<small>{% if daily %}Dibukukan pada tanggal akhir periode; payroll bulanan pada hari terakhir bulan{% else %}Gaji bersih payroll; rentang tanggal dibukukan pada bulan tanggal akhir{% endif %}</small></dt><dd>−{{ stats.payroll|rupiah }}</dd></div>
+        <div class="lr-row"><dt>Penyesuaian persediaan<small>{% if stats.has_recaps %}Tidak dibebankan pada periode rekap POS agar HPP tidak ganda{% else %}Selisih opname bernilai positif / negatif{% endif %}</small></dt><dd>{{ stats.inventory_adjustment|rupiah }}</dd></div>
+        <div class="lr-row is-final{% if stats.profit < 0 %} is-loss{% endif %}"><dt>Laba operasional</dt><dd>{{ stats.profit|rupiah }}</dd></div>
+      </dl>
+      <p class="lr-note">Laporan ini bukan saldo kas. Pembelian menambah persediaan; biaya bahan diakui saat menu terjual. Pajak, penyusutan, utang/piutang, dan pengambilan pemilik belum dimodelkan.</p>
+    </section>
+
+    <div class="lr-side">
+      <section class="lr-card" aria-labelledby="lr-channel-title">
+        <div class="lr-card-head"><h2 id="lr-channel-title">Kanal penjualan</h2></div>
+        {% if stats.channels %}
+        <ul class="lr-channels">
+          {% for c in stats.channels %}
+          <li class="{% if forloop.first %}is-top{% endif %}">
+            <div class="lr-channel-top"><span>{{ c.channel_name }}</span><strong>{{ c.total|rupiah }}</strong></div>
+            <div class="lr-thin"><span style="width:{{ c.share|floatformat:'1u' }}%"></span></div>
+            <span class="lr-meta">{{ c.share|floatformat:0 }}% dari pendapatan bersih</span>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="lr-meta lr-empty">Belum ada penjualan di periode ini.</p>
+        {% endif %}
+      </section>
+
+      <section class="lr-card" aria-labelledby="lr-period-title">
+        <div class="lr-card-head"><h2 id="lr-period-title">Gambaran periode</h2></div>
+        <dl class="lr-rows is-compact">
+          <div class="lr-row"><dt>Margin operasional</dt><dd>{{ stats.margin|floatformat:1 }}%</dd></div>
+          <div class="lr-row"><dt>Pembelian bahan<small>Informasi, bukan biaya tambahan</small></dt><dd>{{ stats.purchases|rupiah }}</dd></div>
+          <div class="lr-row"><dt>Nilai stok saat ini<small>Bukan posisi akhir bulan historis</small></dt><dd>{{ stats.inventory_value|rupiah }}</dd></div>
+        </dl>
+      </section>
+
+      <p class="lr-warn">Lengkapi seluruh absensi, payroll, pengeluaran, dan HPP menu sebelum memakai angka laba untuk mengambil keputusan.</p>
+    </div>
+  </div>
+</div>
+{% endlanguage %}{% endblock %}

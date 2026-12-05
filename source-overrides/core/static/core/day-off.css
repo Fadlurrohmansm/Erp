@@ -1,7 +1,11 @@
 /* Day-off schedule. Quiet week grid; the one moment is the green "Yang masuk" count under each day. 4px grid. */
-.do-page{display:grid;gap:16px;color:var(--c-text);font-variant-numeric:tabular-nums}
+.do-page{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;color:var(--c-text);font-variant-numeric:tabular-nums}
 .do-page :is(h1,h2,p,ul){margin:0}
-.do-head{display:grid;gap:4px;max-width:720px}
+.do-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px}
+.do-head-text{display:grid;gap:4px;min-width:0;max-width:720px}
+.do-shortcuts{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+.do-chip{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border-radius:999px;background:var(--c-card);color:var(--c-text-2);font-size:14px;font-weight:500;white-space:nowrap;text-decoration:none;transition:background-color .15s var(--ease),color .15s var(--ease)}
+.do-chip:hover{background:var(--c-fill);color:var(--c-text)}
 .do-head h1{font-size:28px;font-weight:600;letter-spacing:-.02em}
 .do-meta,.do-sub,.do-reason{font-size:13px;line-height:1.45;color:var(--c-text-3)}
 .do-card{min-width:0;padding:20px;border-radius:var(--r-card);background:var(--c-card)}
@@ -66,3 +70,9 @@ button.do-cell.is-off:hover{background:#3a3a3a}
   .do-decide .btn{flex:1;min-height:44px}
 }
 @media (hover:none){.do-cell .do-add{opacity:.6}}
+@media (max-width:720px){
+  .do-head h1{font-size:26px}
+  .do-shortcuts{flex-wrap:nowrap;width:calc(100% + 32px);margin:0 -16px;padding:0 16px;overflow-x:auto;scrollbar-width:none}
+  .do-shortcuts::-webkit-scrollbar{display:none}
+  .do-chip{flex:none}
+}

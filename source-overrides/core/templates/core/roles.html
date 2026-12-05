@@ -1,1 +1,56 @@
-{% extends 'core/base.html' %}{% load erp %}{% block content %}<div class="page-heading"><div><p class="eyebrow">{{ selected_branch.name|default:business.name }}</p><h1>Jabatan & gaji</h1><p class="subtext">Atur tarif untuk payroll berikutnya. Payroll lama tetap tersimpan.</p></div><div class="actions"><a class="btn secondary" href="{% url 'payroll_deduction_settings' %}">Atur potongan absensi</a><a class="btn" href="{% url 'role_create' %}">+ Tambah jabatan</a></div></div><section class="panel"><div class="table-wrap"><table><thead><tr><th>Jabatan</th><th>Sistem</th><th class="number">Gaji pokok bulanan</th><th class="number">Tarif harian</th><th>Aksi</th></tr></thead><tbody>{% for role in roles %}<tr><td>{{ role.name }}</td><td>{{ role.get_pay_scheme_display }}</td><td class="number">{{ role.base_salary|rupiah }}</td><td class="number">{{ role.daily_rate|rupiah }}</td><td><a class="btn secondary small" href="{% url 'role_edit' role.pk %}">Edit</a> <a class="btn danger small" href="{% url 'role_delete' role.pk %}" aria-label="Hapus jabatan" title="Hapus jabatan">{% include 'core/icons/trash.html' %}</a></td></tr>{% empty %}<tr><td colspan="5" class="empty">Belum ada jabatan. Tambahkan jabatan, lalu pilih di Edit karyawan.</td></tr>{% endfor %}</tbody></table></div></section>{% endblock %}
+{% extends 'core/base.html' %}
+{% load erp static %}
+{% block title %}Jabatan & gaji{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'core/payroll-page.css' %}?v=1">{% endblock %}
+{% block content %}
+<div class="jb-page">
+  <header class="py-head">
+    <div class="py-head-text">
+      <p class="py-meta">{{ selected_branch.name|default:business.name }}</p>
+      <h1>Jabatan & gaji</h1>
+      <p class="py-meta py-lede">Tarif dipakai untuk payroll berikutnya. Slip yang sudah dibuat tetap memakai tarif lama.</p>
+    </div>
+    <div class="py-head-actions">
+      <nav class="py-shortcuts" aria-label="Pengaturan gaji">
+        <a class="py-chip" href="{% url 'payroll_list' %}">Payroll</a>
+        <a class="py-chip" href="{% url 'payroll_deduction_settings' %}">Atur potongan absensi</a>
+      </nav>
+      <a class="btn jb-new" href="{% url 'role_create' %}">Tambah jabatan</a>
+    </div>
+  </header>
+
+  <div class="jb-grid">
+    {% for role in roles %}
+    <article class="jb-role">
+      <div class="jb-role-top">
+        <h2>{{ role.name }}</h2>
+        <span class="jb-scheme{% if role.pay_scheme == 'daily' %} is-daily{% endif %}">{{ role.get_pay_scheme_display }}</span>
+      </div>
+      <div class="jb-rate">
+        {% if role.pay_scheme == 'daily' %}
+        <strong>{{ role.daily_rate|rupiah }}</strong><span>per hari hadir</span>
+        {% else %}
+        <strong>{{ role.base_salary|rupiah }}</strong><span>per bulan</span>
+        {% endif %}
+      </div>
+      <dl class="jb-lines">
+        {% if role.pay_scheme == 'daily' and role.base_salary %}
+        <div><dt>Gaji pokok bulanan</dt><dd>{{ role.base_salary|rupiah }}</dd></div>
+        {% elif role.pay_scheme != 'daily' and role.daily_rate %}
+        <div><dt>Tarif harian</dt><dd>{{ role.daily_rate|rupiah }}</dd></div>
+        {% endif %}
+        <div><dt>Karyawan aktif</dt><dd>{{ role.staff }} orang</dd></div>
+      </dl>
+      <div class="jb-actions">
+        <a class="py-ghost" href="{% url 'role_edit' role.pk %}">Edit tarif</a>
+        <a class="py-ghost py-danger" href="{% url 'role_delete' role.pk %}" aria-label="Hapus jabatan {{ role.name }}" title="Hapus jabatan">{% include 'core/icons/trash.html' %}</a>
+      </div>
+    </article>
+    {% endfor %}
+    <a class="jb-add" href="{% url 'role_create' %}">
+      <span class="jb-add-plus" aria-hidden="true">+</span>
+      <span>{% if roles %}Tambah jabatan{% else %}Belum ada jabatan. Tambahkan, lalu pilih di Edit karyawan{% endif %}</span>
+    </a>
+  </div>
+</div>
+{% endblock %}
