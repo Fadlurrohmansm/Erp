@@ -1,5 +1,5 @@
 {% load static erp %}<!DOCTYPE html>
-<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="color-scheme" content="light"><meta name="theme-color" content="#ececec"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ERP UMKM"><link rel="manifest" href="{% url 'web_manifest' %}"><link rel="apple-touch-icon" href="{% static 'core/icons/erp-umkm-192.png' %}"><title>{% block title %}Dashboard{% endblock %} · {{ business.name|default:'Usaha F&B' }}</title><link rel="stylesheet" href="{% static 'core/erp.css' %}?v=2.57"><script src="{% static 'core/erp.js' %}?v=2.55" defer></script><script src="{% static 'core/nav-motion.js' %}?v=3" defer></script>{% block extra_head %}{% endblock %}<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap"><link rel="stylesheet" href="{% static 'core/unslop.css' %}?v=2"><link rel="stylesheet" href="{% static 'core/visual.css' %}?v=10"></head>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="color-scheme" content="light"><meta name="theme-color" content="#ececec"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ERP UMKM"><link rel="manifest" href="{% url 'web_manifest' %}"><link rel="apple-touch-icon" href="{% static 'core/icons/erp-umkm-192.png' %}"><title>{% block title %}Dashboard{% endblock %} · {{ business.name|default:'Usaha F&B' }}</title><link rel="stylesheet" href="{% static 'core/erp.css' %}?v=2.57"><script src="{% static 'core/erp.js' %}?v=2.55" defer></script><script src="{% static 'core/nav-motion.js' %}?v=4" defer></script>{% block extra_head %}{% endblock %}<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap"><link rel="stylesheet" href="{% static 'core/unslop.css' %}?v=3"><link rel="stylesheet" href="{% static 'core/visual.css' %}?v=11"><link rel="stylesheet" href="{% static 'core/sidebar.css' %}?v=1"></head>
 <body class="{% block body_class %}{% endblock %}">
 <a class="skip-link" href="#main-content">Langsung ke konten</a>
 <svg xmlns="http://www.w3.org/2000/svg" class="svg-defs" aria-hidden="true"><defs>
@@ -23,41 +23,53 @@
 <symbol id="i-report" viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8l-5-5Z"/><path d="M14 3v5h5M9 17v-3M12 17v-6M15 17v-2"/></symbol>
 <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
 <symbol id="i-logout" viewBox="0 0 24 24"><path d="M11 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h6m3-12 4 4-4 4m-5-4h9"/></symbol>
+<symbol id="i-calc" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-store" viewBox="0 0 24 24"><path d="M4 10v10h16V10M3 6l2-3h14l2 3v1a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0V6Z"/><path d="M10 20v-5h4v5"/></symbol>
 </defs></svg>
 <div class="mobile-shade" id="nav-shade"></div>
-<aside class="sidebar" id="sidebar">
-<a class="brand" href="{% url 'dashboard' %}"><span class="brand-icon"><svg class="icon"><use href="#i-heart"/></svg></span><span>{{ business.name|default:'Usaha F&B' }}<small>RUANG KELOLA USAHA</small></span></a><button class="sidebar-close" type="button" aria-label="Tutup menu"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
-<div class="branch-picker">{% if branches %}<form method="post" action="{% url 'branch_switch' %}">{% csrf_token %}{% if selected_branch %}<input type="hidden" name="_branch_id" value="{{ selected_branch.pk }}">{% endif %}<label for="branch-select">Cabang aktif</label><select name="branch_id" id="branch-select" onchange="this.form.submit()">{% for branch in branches %}<option value="{{ branch.pk }}" {% if selected_branch.pk == branch.pk %}selected{% endif %}>{{ branch.name }}</option>{% endfor %}</select><noscript><button class="btn small">Pilih</button></noscript></form>{% endif %}<a href="{% url 'branch_create' %}" class="branch-add">+ Tambah cabang</a></div><a class="branch-add" href="{% url 'branch_list' %}">Kelola cabang</a><div class="workspace-label"><span class="live-dot"></span> Operasional usaha <span class="version">v2.31</span></div>
-<p class="nav-caption">OPERASIONAL</p><nav aria-label="Navigasi utama">
-<a href="{% url 'dashboard' %}" data-nav="dashboard"><svg class="icon"><use href="#i-grid"/></svg>Ringkasan</a>
-<a href="{% url 'sale_list' %}" data-nav="sale"><svg class="icon"><use href="#i-bag"/></svg>Penjualan</a>
-<a href="{% url 'menu_sales' %}" data-nav="menu_sales"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg>Analisis menu</a>
-<a href="{% url 'product_list' %}" data-nav="product"><svg class="icon"><use href="#i-bowl"/></svg>Menu & resep</a>
+<aside class="sidebar" id="sidebar" aria-label="Menu">
+<div class="sb-head">
+  <a class="sb-brand" href="{% url 'dashboard' %}"><span class="sb-mark" aria-hidden="true">{{ business.name|default:'Usaha F&B'|first|upper }}</span><span class="sb-name sb-label">{{ business.name|default:'Usaha F&B' }}</span></a>
+  <button class="sidebar-close" type="button" aria-label="Tutup menu"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+</div>
+{% if branches %}<form class="sb-branch" method="post" action="{% url 'branch_switch' %}">{% csrf_token %}{% if selected_branch %}<input type="hidden" name="_branch_id" value="{{ selected_branch.pk }}">{% endif %}
+  <label class="visually-hidden" for="branch-select">Cabang aktif</label>
+  <div class="sb-branch-field"><svg class="icon" aria-hidden="true"><use href="#i-store"/></svg><select name="branch_id" id="branch-select" onchange="this.form.submit()">{% for branch in branches %}<option value="{{ branch.pk }}" {% if selected_branch.pk == branch.pk %}selected{% endif %}>{{ branch.name }}</option>{% endfor %}</select></div>
+  <noscript><button class="btn small">Pilih</button></noscript>
+</form>{% endif %}
+<nav aria-label="Navigasi utama">
+<p class="nav-caption">Operasional</p>
+<a href="{% url 'dashboard' %}" data-nav="dashboard" title="Ringkasan"><svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg><span class="sb-label">Ringkasan</span></a>
+<a href="{% url 'sale_list' %}" data-nav="sale" title="Penjualan"><svg class="icon" aria-hidden="true"><use href="#i-bag"/></svg><span class="sb-label">Penjualan</span></a>
+<a href="{% url 'menu_sales' %}" data-nav="menu_sales" title="Analisis menu"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg><span class="sb-label">Analisis menu</span></a>
+<a href="{% url 'product_list' %}" data-nav="product" title="Menu & resep"><svg class="icon" aria-hidden="true"><use href="#i-bowl"/></svg><span class="sb-label">Menu &amp; resep</span></a>
 <details class="hpp-sidebar" {% if request.resolver_match.url_name|slice:':4' == 'hpp_' %}open{% endif %}>
-<summary>Manajemen HPP</summary>
+<summary title="Manajemen HPP"><svg class="icon" aria-hidden="true"><use href="#i-calc"/></svg><span class="sb-label">Manajemen HPP</span><svg class="icon sb-chev" aria-hidden="true"><use href="#i-chev"/></svg></summary>
+<div class="sb-sub">
 <a href="{% url 'hpp_dashboard' %}" data-nav="hpp_dashboard">Dashboard HPP</a>
-<a href="{% url 'inventory' %}">Bahan Baku</a>
-<a href="{% url 'hpp_purchases' %}" data-nav="hpp_purchases">Pembelian Bahan</a>
-<a href="{% url 'product_list' %}">Resep Menu</a>
+<a href="{% url 'hpp_purchases' %}" data-nav="hpp_purchases">Pembelian bahan</a>
 <a href="{% url 'hpp_calculator' %}" data-nav="hpp_calculator hpp_channel_rule">Kalkulator HPP</a>
-<a href="{% url 'hpp_prices' %}" data-nav="hpp_prices">Analisis Harga</a>
+<a href="{% url 'hpp_prices' %}" data-nav="hpp_prices">Analisis harga</a>
 <a href="{% url 'hpp_history' %}" data-nav="hpp_history hpp_snapshot_detail">Riwayat HPP</a>
+</div>
 </details>
-<a href="{% url 'inventory' %}" data-nav="inventory ingredient stock purchase"><svg class="icon"><use href="#i-box"/></svg>Persediaan</a>
-<a href="{% url 'expense_list' %}" data-nav="expense"><svg class="icon"><use href="#i-receipt"/></svg>Pengeluaran</a>
-<p class="nav-caption">TIM & KEUANGAN</p>
-<a href="{% url 'role_list' %}" data-nav="roles"><svg class="icon"><use href="#i-idcard"/></svg>Jabatan & gaji</a>
-<a href="{% url 'employee_list' %}" data-nav="employee"><svg class="icon"><use href="#i-users"/></svg>Karyawan</a>
-<a href="{% url 'attendance_list' %}" data-nav="attendance"><svg class="icon"><use href="#i-calendar"/></svg>Absensi</a>
-<a href="{% url 'payroll_list' %}" data-nav="payroll"><svg class="icon"><use href="#i-cash"/></svg>Payroll</a>
-<a href="{% url 'reports' %}" data-nav="reports"><svg class="icon"><use href="#i-report"/></svg>Laporan keuangan</a>
+<a href="{% url 'inventory' %}" data-nav="inventory ingredient stock purchase" title="Persediaan"><svg class="icon" aria-hidden="true"><use href="#i-box"/></svg><span class="sb-label">Persediaan</span></a>
+<a href="{% url 'expense_list' %}" data-nav="expense" title="Pengeluaran"><svg class="icon" aria-hidden="true"><use href="#i-receipt"/></svg><span class="sb-label">Pengeluaran</span></a>
+<p class="nav-caption">Tim &amp; keuangan</p>
+<a href="{% url 'role_list' %}" data-nav="roles" title="Jabatan & gaji"><svg class="icon" aria-hidden="true"><use href="#i-idcard"/></svg><span class="sb-label">Jabatan &amp; gaji</span></a>
+<a href="{% url 'employee_list' %}" data-nav="employee" title="Karyawan"><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg><span class="sb-label">Karyawan</span></a>
+<a href="{% url 'attendance_list' %}" data-nav="attendance" title="Absensi"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg><span class="sb-label">Absensi</span></a>
+<a href="{% url 'payroll_list' %}" data-nav="payroll" title="Payroll"><svg class="icon" aria-hidden="true"><use href="#i-cash"/></svg><span class="sb-label">Payroll</span></a>
+<a href="{% url 'reports' %}" data-nav="reports" title="Laporan keuangan"><svg class="icon" aria-hidden="true"><use href="#i-report"/></svg><span class="sb-label">Laporan keuangan</span></a>
 </nav>
-<a class="settings-link" href="{% url 'account_settings' %}" data-nav="account"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg>Akun & password</a><div class="sidebar-bottom"><div class="sidebar-note"><span>Diracik dengan cinta.</span><small>{{ business.tagline|default:'Terima kasih atas kunjungan Anda.' }}</small><svg class="icon"><use href="#i-heart"/></svg></div><a class="settings-link" href="{% url 'business_settings' %}" data-nav="business_settings"><svg class="icon"><use href="#i-sliders"/></svg> Pengaturan usaha</a>
-<form class="sidebar-logout" action="{% url 'logout' %}" method="post">
-  {% csrf_token %}
-  {% if selected_branch %}<input type="hidden" name="_branch_id" value="{{ selected_branch.pk }}">{% endif %}
-  <button class="settings-link" type="submit"><svg class="icon" aria-hidden="true"><use href="#i-logout"/></svg> Keluar</button>
-</form>
+<div class="sidebar-bottom">
+  <a class="settings-link" href="{% url 'branch_list' %}" data-nav="branch" title="Kelola cabang"><svg class="icon" aria-hidden="true"><use href="#i-store"/></svg><span class="sb-label">Kelola cabang</span></a>
+  <a class="settings-link" href="{% url 'business_settings' %}" data-nav="business_settings" title="Pengaturan usaha"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg><span class="sb-label">Pengaturan usaha</span></a>
+  <div class="sb-user">
+    <a class="sb-account" href="{% url 'account_settings' %}" data-nav="account" title="Akun & password"><span class="sb-avatar" aria-hidden="true">{{ user.get_full_name|default:user.get_username|first|upper }}</span><span class="sb-who sb-label"><strong>{{ user.get_full_name|default:user.get_username }}</strong><small>Akun &amp; password</small></span></a>
+    <form class="sidebar-logout" action="{% url 'logout' %}" method="post">{% csrf_token %}{% if selected_branch %}<input type="hidden" name="_branch_id" value="{{ selected_branch.pk }}">{% endif %}<button class="sb-logout" type="submit" aria-label="Keluar" title="Keluar"><svg class="icon" aria-hidden="true"><use href="#i-logout"/></svg></button></form>
+  </div>
 </div>
 </aside>
 <div class="app" data-section="{{ section }}">

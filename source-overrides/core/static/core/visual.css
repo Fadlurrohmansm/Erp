@@ -27,54 +27,6 @@ h2{font-weight:600;letter-spacing:-.01em}
 .subtext{color:var(--c-text-2)}
 .visually-hidden{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
-/* ---------- 2. Navigation: icon rail on desktop ---------- */
-body .sidebar.sidebar{background:var(--c-bg);border:0;color:var(--c-text-2)}
-body .sidebar.sidebar .brand,body .sidebar.sidebar .brand>span{color:var(--c-text)}
-body .sidebar.sidebar .brand small{color:var(--c-text-3)}
-body .sidebar.sidebar .brand-icon{background:var(--g);color:#fff;border-radius:16px;box-shadow:none}
-body .sidebar.sidebar .branch-picker{background:#fff;border:1px solid var(--c-line);border-radius:20px}
-body .sidebar.sidebar .branch-picker select{border-radius:12px}
-body .sidebar.sidebar .branch-add{color:var(--g)}
-body .sidebar.sidebar .nav-caption{color:var(--c-text-3)}
-body .sidebar.sidebar nav a,body .sidebar.sidebar .settings-link,body .sidebar .hpp-sidebar>summary{color:var(--c-text-2);border-radius:999px;box-shadow:none}
-body .sidebar.sidebar nav a .icon,body .sidebar.sidebar .settings-link .icon{width:20px;height:20px;padding:0;background:none;color:var(--c-text-2);stroke-width:1.7}
-body .sidebar.sidebar nav a:hover,body .sidebar.sidebar .settings-link:hover,body .sidebar .hpp-sidebar>summary:hover{background:var(--c-fill);color:var(--c-text)}
-body .sidebar.sidebar nav a.active,body .sidebar.sidebar .settings-link.active,body.erp-overview .sidebar.sidebar nav a.active{background:var(--g);color:#fff;font-weight:600;box-shadow:none}
-body .sidebar.sidebar nav a.active .icon,body .sidebar.sidebar .settings-link.active .icon{color:#fff}
-body .sidebar.sidebar nav a.active::after{display:none}
-body .sidebar .hpp-sidebar>summary::before{background:var(--c-text-2);opacity:1}
-body .sidebar .hpp-sidebar a.active{background:var(--g-soft)!important;color:var(--g-3)!important;box-shadow:none!important}
-body .sidebar.sidebar .sidebar-note{display:none}
-
-@media (min-width:721px){
-  .app{margin-left:100px!important}
-  body .sidebar.sidebar{width:100px;padding:22px 18px 18px;overflow-x:hidden;overflow-y:auto;scrollbar-width:none;z-index:40;transition:width .28s var(--ease),box-shadow .28s var(--ease)}
-  body .sidebar.sidebar::-webkit-scrollbar{display:none}
-  body .sidebar.sidebar .brand{min-height:56px;padding:0;gap:12px;white-space:nowrap}
-  body .sidebar.sidebar .brand-icon{width:56px;height:56px;flex:0 0 56px;border-radius:18px}
-  body .sidebar.sidebar .brand-icon .icon{width:24px;height:24px}
-  body .sidebar.sidebar nav,body .sidebar.sidebar>.settings-link,body .sidebar.sidebar .sidebar-bottom{background:#fff;border-radius:32px;padding:6px;box-shadow:var(--shadow)}
-  body .sidebar.sidebar nav{display:flex;flex-direction:column;gap:2px;margin-top:6px}
-  body .sidebar.sidebar>.settings-link{margin:12px 0 0;width:auto}
-  body .sidebar.sidebar .sidebar-bottom{margin-top:12px;padding:6px;border:0;display:flex;flex-direction:column;gap:2px}
-  body .sidebar.sidebar nav a,body .sidebar.sidebar .settings-link,body .sidebar .hpp-sidebar>summary{position:relative;display:flex;align-items:center;gap:14px;min-height:46px;height:46px;margin:0;padding:0 0 0 13px;white-space:nowrap;overflow:hidden;font-size:14px;line-height:1}
-  body .sidebar.sidebar .sidebar-logout{margin:0}
-  body .sidebar.sidebar .sidebar-logout .settings-link{width:100%}
-  body .sidebar .hpp-sidebar>summary{padding-left:46px}
-  body .sidebar .hpp-sidebar>summary::before{left:13px;width:20px;height:20px;margin-top:-10px;-webkit-mask-size:20px;mask-size:20px}
-  /* collapsed: icons only */
-  body .sidebar.sidebar:not(:hover):not(:focus-within) :is(.brand>span:not(.brand-icon),.branch-picker,.branch-add,.workspace-label,.nav-caption,.hpp-sidebar a){display:none!important}
-  body .sidebar.sidebar:not(:hover):not(:focus-within) :is(nav a,.settings-link,.hpp-sidebar>summary){width:46px;color:transparent!important}
-  body .sidebar.sidebar:not(:hover):not(:focus-within) .hpp-sidebar>summary::after{display:none}
-  body .sidebar.sidebar:not(:hover):not(:focus-within) nav>.nav-caption+a{margin-top:10px;overflow:visible}
-  body .sidebar.sidebar:not(:hover):not(:focus-within) nav>.nav-caption+a::before{content:"";position:absolute;top:-6px;left:10px;right:10px;height:1px;background:var(--c-line)}
-  /* open: a floating panel with labels */
-  body .sidebar.sidebar:is(:hover,:focus-within){width:272px;box-shadow:var(--shadow-pop);background:var(--c-bg)}
-  body .sidebar.sidebar:is(:hover,:focus-within) .nav-caption{display:block;margin:12px 14px 4px;font-size:11px;font-weight:600;letter-spacing:.05em!important;text-transform:uppercase}
-  body .sidebar.sidebar:is(:hover,:focus-within) .hpp-sidebar a{height:38px!important;min-height:38px!important;padding-left:46px!important;font-size:13px!important}
-  body .sidebar.sidebar:is(:hover,:focus-within) .branch-picker{margin-top:14px}
-  @media (prefers-reduced-motion:reduce){body .sidebar.sidebar{transition:none}}
-}
 
 /* ---------- 3. Cards ---------- */
 .panel,.card,.workflow-card,.dash-card,.stat-tile,.kpi,.kpi-card,.filters-panel,.menu-sales .panel,.pr-surface,.pr-overview,.att-card,.hpp-kpis>div,.staff-card,.ms-card,.form-panel,.hero{border:0;border-radius:var(--r-card);background:var(--c-card);box-shadow:var(--shadow)}
@@ -369,7 +321,6 @@ body:has(.staff-shell),body.entry-page{font-family:"Figtree",Inter,system-ui,san
   .dash-bars .dash-card-head{flex-wrap:wrap}
   .dash-bars .dash-seg{order:3;margin-left:0}
   .dash-v3 .dash-card{padding:16px;border-radius:22px}
-  body .sidebar.sidebar nav a,body .sidebar.sidebar .settings-link,body .sidebar .hpp-sidebar>summary{min-height:46px}
   /* Dock: white pill, green active tab */
   .mobile-dock{background:rgba(255,255,255,.94);border:0;box-shadow:0 14px 32px -12px rgba(17,17,17,.3)}
   .mobile-dock>:is(a,button){color:var(--c-text-3)}
@@ -402,7 +353,6 @@ select:not([multiple]):not([size]):hover{border-color:rgba(17,17,17,.24)}
 select:not([multiple]):not([size]):disabled{background-color:var(--c-fill)!important;color:var(--c-text-3);cursor:not-allowed}
 :is(.filters,.sales-filters,.att-filter-form,.pr-payment-filter,.pr-filter,.report-filter-form,.dashboard-filter:not(.dash-week),.menu-sales-filters,.hpp-filter-form) select:not([multiple]):not([size]):not([hidden]),.ms-inline-sort select:not([multiple]):not([size]):not([hidden]){padding:0 40px 0 14px!important;border-radius:999px!important}
 @supports (appearance:base-select){:is(.filters,.sales-filters,.att-filter-form,.pr-payment-filter,.pr-filter,.report-filter-form,.dashboard-filter:not(.dash-week),.menu-sales-filters,.hpp-filter-form) select:not([multiple]):not([size]):not([hidden])::picker-icon{margin-right:-26px}}
-body .sidebar.sidebar .branch-picker select:not([multiple]):not([size]){min-height:40px;border-radius:14px;font-size:13px;background-color:var(--c-fill)!important;border-color:transparent}
 
 @supports (appearance:base-select){
   select:not([multiple]):not([size]){appearance:base-select!important;display:flex!important;flex-wrap:nowrap;align-items:center;gap:10px;background-image:none!important}
@@ -438,8 +388,6 @@ body .sidebar.sidebar .branch-picker select:not([multiple]):not([size]){min-heig
 .main-content details:not(.hpp-sidebar)>summary::-webkit-details-marker{display:none}
 .main-content details:not(.hpp-sidebar)>summary::before{content:"";display:inline-block;flex:0 0 16px;width:16px;height:16px;margin-right:8px;vertical-align:-3px;background:currentColor;-webkit-mask:var(--chev) center/16px no-repeat;mask:var(--chev) center/16px no-repeat;rotate:-90deg;transition:rotate .22s var(--ease)}
 .main-content details[open]:not(.hpp-sidebar)>summary::before{rotate:0deg}
-.hpp-sidebar>summary::after{border:0!important;width:16px!important;height:16px!important;transform:none!important;background:currentColor;-webkit-mask:var(--chev) center/16px no-repeat;mask:var(--chev) center/16px no-repeat;opacity:.7;transition:rotate .22s var(--ease)}
-.hpp-sidebar[open]>summary::after{rotate:180deg}
 
 /* ---------- 10. Phone first ---------- */
 @media (max-width:720px){
@@ -512,7 +460,6 @@ body .sidebar.sidebar .branch-picker select:not([multiple]):not([size]){min-heig
 /* type floor: 13px, labels in sentence case */
 .eyebrow{font-size:13px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--c-text-3)}
 .eyebrow:first-letter{text-transform:uppercase}
-body .sidebar.sidebar .nav-caption,body .sidebar.sidebar:is(:hover,:focus-within) .nav-caption{font-size:13px!important;font-weight:500!important;letter-spacing:0!important;text-transform:none!important}
 select:not([multiple]):not([size]) optgroup legend,select:not([multiple]):not([size]) optgroup::before{font-size:13px!important;letter-spacing:0!important;text-transform:none!important}
 .ms-table th{text-transform:none!important;letter-spacing:0!important}
 .ms-q-label{text-transform:none!important;letter-spacing:0!important}
@@ -534,7 +481,6 @@ select:not([multiple]):not([size]) optgroup legend,select:not([multiple]):not([s
 :is(.btn,.dash-pill,.dash-round,.mobile-dock>a,.mobile-dock>button,button):active{transform:scale(.985)}
 /* motion: no entrance on every page, quicker rail */
 .main-content{animation:none!important}
-@media (min-width:721px){body .sidebar.sidebar{transition:width .2s var(--ease),box-shadow .2s var(--ease)}}
 /* hover feedback only with a fine pointer */
 @media (hover:none){
   .table-wrap tbody tr:hover td{background:transparent}
@@ -542,8 +488,7 @@ select:not([multiple]):not([size]) optgroup legend,select:not([multiple]):not([s
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:0s!important;animation:none!important}}
 /* small text that page sheets set at 9-12px */
-.main-content :is(small,figcaption,summary,dt,.dash-label,.dash-hint,.dash-link,.dash-inline-link,.dash-button,.dash-rank,.dash-list li,.dash-trend-total span,.dash-hero small,.dash-hero-foot span,.mobile-cell-label,.mobile-table-controls span,.mobile-table-controls button,.table-note,.field-help,.helptext),
-body .sidebar.sidebar :is(.branch-picker label,.branch-add,.brand small){font-size:13px!important}
+.main-content :is(small,figcaption,summary,dt,.dash-label,.dash-hint,.dash-link,.dash-inline-link,.dash-button,.dash-rank,.dash-list li,.dash-trend-total span,.dash-hero small,.dash-hero-foot span,.mobile-cell-label,.mobile-table-controls span,.mobile-table-controls button,.table-note,.field-help,.helptext){font-size:13px!important}
 .main-content :is(.dash-vbars-ticks li,.dash-vbar em,.dash-area-dot em,.dash-areachart figcaption span){font-size:13px!important}
 .main-content .table-wrap td,.main-content .dash-table td{font-size:14px}
 .main-content :is(label,label>span,output,.dash-week button>span,.dash-channel span),

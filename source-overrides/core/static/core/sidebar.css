@@ -1,0 +1,109 @@
+/*
+  Sidebar, loaded last. Owns every sidebar rule; erp.css, unslop.css and visual.css no longer style it.
+  Direction (unslop): calm, quick to scan, honest about money. It sits on the grey canvas like the page,
+  labels always visible, one active state: a white surface with a hairline, the icon in brand green.
+  4px grid: rows 36px (44px on touch), 2px apart, captions 20px above and 6px below, padding 16/12.
+  One icon set at 18px, stroke 1.5. Motion: colour changes and the sliding active surface only.
+  Method from "unslop" by Damir Sokolovsky (@heydamir), CC BY 4.0, https://github.com/heydamir/unslop
+*/
+:root{--sb-w:248px;--sb-rail:72px;--sb-row:36px;--sb-r:10px;--sb-hover:rgba(17,17,17,.05);--sb-pad:12px}
+
+#sidebar{position:fixed;inset:0 auto 0 0;z-index:40;display:flex;flex-direction:column;width:var(--sb-w);height:100dvh;padding:16px var(--sb-pad) 12px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;background:var(--c-bg);border-right:1px solid var(--c-line);color:var(--c-text-2);font-family:var(--u-sans);box-shadow:none;transform:none}
+#sidebar::-webkit-scrollbar{display:none}
+#sidebar .icon{flex:0 0 18px;width:18px;height:18px;padding:0;background:none;stroke-width:1.5;color:var(--c-text-3)}
+
+/* Brand: initial in a green square, then the business name */
+#sidebar .sb-head{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 4px}
+#sidebar .sb-brand{display:flex;align-items:center;gap:10px;min-width:0;flex:1;color:var(--c-text);text-decoration:none;border-radius:var(--sb-r)}
+#sidebar .sb-mark{display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;border-radius:9px;background:var(--g);color:#fff;font-size:15px;font-weight:600;line-height:1}
+#sidebar .sb-name{font-size:15px;font-weight:600;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sidebar .sidebar-close{display:none}
+
+/* Branch switcher: one quiet field */
+#sidebar .sb-branch{margin:14px 0 0}
+#sidebar .sb-branch-field{position:relative;display:flex;align-items:center}
+#sidebar .sb-branch-field>.icon{position:absolute;left:11px;z-index:1;pointer-events:none}
+#sidebar .sb-branch select{width:100%;height:40px;min-height:40px;margin:0;padding:0 38px 0 37px!important;border-radius:var(--sb-r);border-color:var(--c-line);font-size:14px}
+#sidebar .sb-branch select:hover{border-color:var(--c-line-2)}
+#sidebar .sb-branch select::picker-icon{margin-right:-24px}
+
+/* Sections */
+#sidebar nav{position:relative;display:flex;flex-direction:column;gap:2px;flex-shrink:0;margin:0;padding:0;background:none;box-shadow:none;border-radius:0}
+#sidebar .nav-caption{margin:20px 10px 6px;font-size:13px;font-weight:500;line-height:1.2;letter-spacing:0;text-transform:none;color:var(--c-text-3)}
+#sidebar .nav-caption::first-letter{text-transform:none}
+
+/* Rows */
+#sidebar nav a,#sidebar .settings-link,#sidebar .hpp-sidebar>summary,#sidebar .sb-account{position:relative;display:flex;align-items:center;gap:10px;min-height:var(--sb-row);height:auto;margin:0;padding:0 10px;border:0;border-radius:var(--sb-r);background:transparent;box-shadow:none;color:var(--c-text-2);font-size:14px;font-weight:500;line-height:1.2;white-space:nowrap;text-decoration:none;cursor:pointer;transition:background-color .15s var(--ease),color .15s var(--ease)}
+#sidebar nav a::after,#sidebar nav a::before{display:none}
+#sidebar .sb-label{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#sidebar :is(nav a,.settings-link,.hpp-sidebar>summary,.sb-account):hover{background:var(--sb-hover);color:var(--c-text)}
+#sidebar :is(nav a,.settings-link,.hpp-sidebar>summary):hover .icon{color:var(--c-text-2)}
+#sidebar :is(nav>a,.settings-link,.sb-account).active{background:var(--c-card);color:var(--c-text);box-shadow:0 0 0 1px var(--c-line-2),0 1px 2px rgba(17,17,17,.04)}
+#sidebar :is(nav>a,.settings-link).active .icon{color:var(--g)}
+#sidebar :is(a,button,summary,select):focus-visible{outline:2px solid var(--g);outline-offset:-2px}
+
+/* The sliding active surface (nav-motion.js) takes over the fill of top-level rows */
+#sidebar nav .nav-pill{border-radius:var(--sb-r);background:var(--c-card);box-shadow:0 0 0 1px var(--c-line-2),0 1px 2px rgba(17,17,17,.04);transition:transform .26s var(--ease),opacity .15s var(--ease)}
+#sidebar nav .nav-pill.is-still{transition:none}
+#sidebar nav.has-nav-pill>a.active{background:transparent!important;box-shadow:none}
+
+/* HPP group: a row with a chevron, children indented under the label column */
+#sidebar .hpp-sidebar{margin:0}
+#sidebar .hpp-sidebar>summary{list-style:none;padding-left:10px}
+#sidebar .hpp-sidebar>summary::-webkit-details-marker{display:none}
+#sidebar .hpp-sidebar>summary::before,#sidebar .hpp-sidebar>summary::after{content:none;display:none}
+#sidebar .sb-chev{margin-left:auto;width:16px;height:16px;flex-basis:16px;transition:rotate .2s var(--ease)}
+#sidebar .hpp-sidebar[open]>summary .sb-chev{rotate:180deg}
+#sidebar .hpp-sidebar:has(.sb-sub a.active)>summary{color:var(--c-text)}
+#sidebar .hpp-sidebar:has(.sb-sub a.active)>summary>.icon:first-child{color:var(--g)}
+#sidebar .sb-sub{position:relative;display:flex;flex-direction:column;gap:2px;margin:2px 0 4px;padding-left:28px}
+#sidebar .sb-sub::before{content:"";position:absolute;left:19px;top:4px;bottom:4px;width:1px;background:var(--c-line-2)}
+#sidebar .sb-sub a{min-height:32px;padding:0 10px;font-size:13px!important;color:var(--c-text-2)}
+#sidebar .sb-sub a.active{background:var(--c-card);color:var(--c-text);box-shadow:0 0 0 1px var(--c-line-2)}
+#sidebar .sb-sub a.active::before{content:"";display:block;position:absolute;left:-9px;top:8px;bottom:8px;width:2px;border-radius:2px;background:var(--g)}
+
+/* Footer: settings, then who is signed in with a sign-out button */
+#sidebar .sidebar-bottom{display:flex;flex-direction:column;gap:2px;flex-shrink:0;margin-top:auto;padding:12px 0 0;border:0;background:none;box-shadow:none}
+#sidebar .sidebar-bottom::before{content:"";display:block;height:1px;margin:8px 4px 10px;background:var(--c-line)}
+#sidebar .sb-user{display:flex;align-items:center;gap:4px;margin-top:6px}
+#sidebar .sb-account{flex:1;min-width:0;min-height:44px;padding:0 8px}
+#sidebar .sb-avatar{display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px;border-radius:50%;background:var(--c-fill-2);box-shadow:inset 0 0 0 1px var(--c-line);color:var(--c-text);font-size:13px;font-weight:600}
+#sidebar .sb-who{display:flex;flex-direction:column;gap:2px}
+#sidebar .sb-who strong{font-size:13px;font-weight:500;color:var(--c-text);overflow:hidden;text-overflow:ellipsis}
+#sidebar .sb-who small{font-size:13px;font-weight:400;color:var(--c-text-3)}
+#sidebar .sidebar-logout{margin:0;flex:0 0 auto}
+#sidebar .sb-logout{display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:var(--sb-r);background:transparent;color:var(--c-text-3);cursor:pointer;transition:background-color .15s var(--ease),color .15s var(--ease)}
+#sidebar .sb-logout:hover{background:var(--sb-hover);color:var(--bad)}
+#sidebar .sb-logout:hover .icon{color:var(--bad)}
+
+/* Layout: the page sits beside the sidebar */
+@media (min-width:1024px){body>.app{margin-left:var(--sb-w)}}
+
+/* Tablet: an icon rail; it opens over the page on hover or keyboard focus, without animating width */
+@media (min-width:721px) and (max-width:1023.98px){
+  body>.app{margin-left:var(--sb-rail)}
+  #sidebar:not(:hover):not(:focus-within){width:var(--sb-rail)}
+  #sidebar:not(:hover):not(:focus-within) :is(.sb-label,.sb-branch,.sb-sub,.sb-chev){display:none}
+  #sidebar:not(:hover):not(:focus-within) .sb-head{justify-content:center;padding:0}
+  #sidebar:not(:hover):not(:focus-within) :is(nav a,.settings-link,.hpp-sidebar>summary,.sb-account){justify-content:center;padding:0}
+  #sidebar:not(:hover):not(:focus-within) .nav-caption{height:1px;margin:14px 10px;overflow:hidden;color:transparent;background:var(--c-line)}
+  #sidebar:not(:hover):not(:focus-within) .sb-user{flex-direction:column}
+  #sidebar:is(:hover,:focus-within){box-shadow:var(--shadow-pop)}
+}
+
+/* Phone: a sheet opened from the dock's Menu button */
+@media (max-width:720px){
+  #sidebar{z-index:60;width:min(86vw,320px);padding:calc(12px + env(safe-area-inset-top)) var(--sb-pad) calc(16px + env(safe-area-inset-bottom));border-right:0;transform:translateX(-100%);visibility:hidden;transition:transform .28s var(--ease),visibility 0s linear .28s}
+  #sidebar.open{transform:none;visibility:visible;box-shadow:0 8px 24px rgba(0,0,0,.08);transition:transform .28s var(--ease),visibility 0s}
+  #sidebar .sb-head{min-height:44px}
+  #sidebar .sidebar-close{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;margin-right:-4px;padding:0;border:0;border-radius:var(--sb-r);background:transparent;color:var(--c-text-2);cursor:pointer}
+  #sidebar .sidebar-close:hover{background:var(--sb-hover)}
+  #sidebar .sidebar-close .icon{width:20px;height:20px;flex-basis:20px}
+  #sidebar .sb-branch select{height:44px;min-height:44px}
+  #sidebar :is(nav a,.settings-link,.hpp-sidebar>summary){min-height:44px;font-size:15px}
+  #sidebar .sb-sub a{min-height:40px;font-size:14px!important}
+  #sidebar .sb-logout{width:44px;height:44px}
+}
+
+@media (prefers-reduced-motion:reduce){#sidebar,#sidebar *{transition:none!important}}
+@media print{#sidebar{display:none!important}}
