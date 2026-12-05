@@ -95,6 +95,43 @@
     </section>
   </div>
 
+  <div class="dash-row dash-row--money">
+    <section class="dash-card dash-bank" aria-labelledby="bank-title">
+      <div class="dash-card-head"><div><h2 id="bank-title">Masuk rekening</h2><p class="dash-label">{% if display.today_selected %}Hari ini · {% endif %}{{ delivery.date|date:"d M Y" }}</p></div><a class="dash-link" href="{% url 'daily_report' %}?day={{ delivery.date_value }}">Laporan harian <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
+      <strong class="dash-money-value">{{ payout.bank|rupiah }}</strong>
+      <p class="dash-money-note">QRIS dan online food, setelah potongan platform{% if payout.online_fees %} {{ payout.online_fees|rupiah }}{% endif %}</p>
+      <div class="dash-bank-bar" role="img" aria-label="Asal uang masuk rekening:{% for r in payout.bank_rows %}{% if r.amount %} {{ r.name }} {{ r.amount|rupiah }}{% if not forloop.last %},{% endif %}{% endif %}{% endfor %}">{% for r in payout.bank_rows %}{% if r.amount %}<span style="--channel: {{ r.color }}; flex-grow: {{ r.bank_share }}"></span>{% endif %}{% endfor %}</div>
+      <ul class="dash-bank-list">
+        {% for r in payout.bank_rows %}
+        <li{% if not r.amount %} class="is-zero"{% endif %}>
+          <i style="--channel: {{ r.color }}" aria-hidden="true"></i>
+          <span><b>{{ r.name }}</b><small>{% if r.online %}{% if r.orders %}{{ r.orders }} pesanan · potongan {{ r.fees|rupiah }}{% else %}Belum ada pesanan{% endif %}{% else %}Bayar di outlet{% endif %}</small></span>
+          <strong>{{ r.amount|rupiah }}</strong>
+        </li>
+        {% endfor %}
+      </ul>
+      {% if payout.unclear %}<p class="dash-money-warn"><i aria-hidden="true"></i><span><b>{{ payout.unclear|rupiah }}</b> belum jelas tunai atau non-tunai, jadi tidak dihitung di sini</span></p>{% endif %}
+    </section>
+
+    <section class="dash-card dash-cash" aria-labelledby="cash-title">
+      <div class="dash-card-head"><div><h2 id="cash-title">Tunai</h2><p class="dash-label">{% if display.today_selected %}Hari ini · {% endif %}{{ delivery.date|date:"d M Y" }}</p></div></div>
+      <strong class="dash-money-value">{{ payout.cash|rupiah }}</strong>
+      <p class="dash-money-note">Penjualan tunai di outlet</p>
+      <dl class="dash-cash-lines">
+        <div{% if not payout.cash_in %} class="is-zero"{% endif %}><dt>Kas masuk lain</dt><dd>+{{ payout.cash_in|rupiah }}</dd></div>
+        <div{% if not payout.cash_out %} class="is-zero"{% endif %}><dt>Kas keluar</dt><dd>−{{ payout.cash_out|rupiah }}</dd></div>
+        <div class="is-total"><dt>Sisa tunai di laci</dt><dd>{{ payout.cash_left|rupiah }}</dd></div>
+        {% if payout.shifts_closed %}<div><dt>Hitung kas kasir</dt><dd>{% if payout.difference == 0 %}<span class="pill">Pas</span>{% elif payout.difference > 0 %}<span class="pill warn">Lebih {{ payout.difference|rupiah }}</span>{% else %}<span class="pill bad">Kurang {{ payout.difference|rupiah|cut:"-" }}</span>{% endif %}</dd></div>{% endif %}
+        {% if payout.shifts_open %}<div><dt>Shift kasir</dt><dd><span class="pill neutral">Masih berjalan</span></dd></div>{% endif %}
+      </dl>
+      <div class="dash-cash-split" aria-hidden="true"><span class="is-cash" style="flex-grow: {{ payout.cash_share|floatformat:'3u' }}"></span><span class="is-bank" style="flex-grow: {{ payout.bank_share|floatformat:'3u' }}"></span></div>
+      <ul class="dash-cash-legend">
+        <li><i class="is-cash" aria-hidden="true"></i>Tunai<b>{{ payout.cash_share|floatformat:0 }}%</b></li>
+        <li><i class="is-bank" aria-hidden="true"></i>Rekening<b>{{ payout.bank_share|floatformat:0 }}%</b></li>
+      </ul>
+    </section>
+  </div>
+
   <section class="dash-card dash-calendar" id="dash-calendar">
     <div class="dash-card-head">
       <div><p class="dash-label">Tanggal penjualan</p><h2>{{ delivery.date|date:"F Y" }}</h2></div>

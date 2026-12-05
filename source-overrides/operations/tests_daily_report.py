@@ -94,6 +94,49 @@ class DailyReportTests(PosApiBase):
         self.assertEqual(today.context['day'], self.day)
         self.assertIsNone(today.context['next_day'])
 
+    def outlet_sale(self, gross, method):
+        channel, _ = Channel.objects.get_or_create(name='Offline')
+        Sale.objects.create(date=self.day, channel=channel, channel_name='Offline', subtotal=gross, net_revenue=gross,
+                            order_count=1, payment_method=method, created_by=self.owner)
+
+    def test_bank_is_qris_transfer_and_online_after_fees(self):
+        self.post_event('sale.created', self.sale_payload())  # Rp20.000 cash + Rp18.000 QRIS
+        self.online('GrabFood', 100000, 80000, orders=3)
+        self.online('GoFood', 50000, 40000)
+        self.outlet_sale(25000, 'transfer')
+        money = self.report().context['money']
+        self.assertEqual(money['bank'], Decimal('163000'))  # 18.000 + 25.000 + 80.000 + 40.000
+        self.assertEqual(money['cash'], Decimal('20000'))
+        self.assertEqual(money['unclear'], 0)
+        self.assertEqual([r['key'] for r in money['bank_rows']], ['qris', 'transfer', 'grabfood', 'gofood', 'shopeefood'])
+        self.assertEqual(money['bank'] + money['cash'], money['total'])
+
+    def test_unknown_payment_counts_in_neither(self):
+        self.outlet_sale(30000, 'unknown')
+        self.online('ShopeeFood', 40000, 32000)
+        res = self.report()
+        money = res.context['money']
+        self.assertEqual((money['bank'], money['cash'], money['unclear']), (Decimal('32000'), 0, Decimal('30000')))
+        self.assertContains(res, 'belum jelas tunai atau non-tunai')
+
+    def test_dashboard_cards_for_the_picked_day(self):
+        self.post_event('sale.created', self.sale_payload())
+        self.online('GoFood', 50000, 40000)
+        self.post_event('cash.movement', {'id': CASH_ID, 'type': 'out', 'reason': 'Beli gas', 'amount': 5000,
+                                          'occurredAt': self.when, 'user': {'id': 'u1', 'name': 'Rahman'}})
+        res = self.client.get(reverse('dashboard'), {'day': self.day.isoformat()})
+        self.assertEqual(res.status_code, 200)
+        payout = res.context['payout']
+        self.assertEqual((payout['bank'], payout['cash']), (Decimal('58000'), Decimal('20000')))
+        self.assertEqual((payout['cash_out'], payout['cash_left']), (Decimal('5000'), Decimal('15000')))
+        self.assertContains(res, 'Masuk rekening')
+        self.assertContains(res, 'Sisa tunai')
+        self.assertContains(res, 'Rp58.000')
+        other = self.client.get(reverse('dashboard'), {'day': (self.day - timedelta(days=1)).isoformat()})
+        self.assertEqual((other.context['payout']['bank'], other.context['payout']['cash']), (0, 0))
+        self.assertEqual(other.context['payout']['cash_out'], 0)
+        self.assertNotContains(other, 'Masih berjalan')
+
     def test_needs_login(self):
         self.client.logout()
         self.assertEqual(self.client.get(reverse('daily_report')).status_code, 302)

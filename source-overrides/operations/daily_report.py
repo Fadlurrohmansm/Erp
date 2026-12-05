@@ -118,7 +118,14 @@ def sources(day):
         row['width'] = f'{(row["amount"] / peak * 100) if peak else 0:.2f}'
     cash = sum((r['amount'] for r in rows if r['cash']), ZERO)
     online = [r for r in rows if r['online']]
+    # what the bank account receives: every non-cash payment, platforms after their fees. Payments recorded
+    # as unknown or mixed (cash and QRIS not split) stay out of both cash and bank, and are shown apart.
+    bank_rows = [r for r in rows if r['key'] not in ('cash', 'unknown', 'mixed')]
+    bank = sum((r['amount'] for r in bank_rows), ZERO)
+    for row in bank_rows:
+        row['bank_share'] = f'{(row["amount"] / bank * 100) if bank else 0:.3f}'
     return {
+        'bank': bank, 'bank_rows': bank_rows, 'unclear': buckets['unknown'] + buckets['mixed'],
         'rows': rows, 'total': total, 'cash': cash, 'noncash': total - cash - buckets['unknown'],
         'unknown': buckets['unknown'], 'qris': buckets['qris'],
         'online_net': sum((r['amount'] for r in online), ZERO),
@@ -192,6 +199,40 @@ def menu(day, branch_id):
     }
 
 
+def cash_movements(day, branch_id):
+    """Money the POS cash drawer took in or paid out besides sales (change float, buying gas)."""
+    events = PosEvent.objects.filter(type='cash.movement')
+    if branch_id:
+        events = events.filter(device__branch_id=branch_id)
+    rows = []
+    for event in on_day(events, day).order_by('occurred_at', 'pk'):
+        p = event.payload
+        rows.append({
+            'in': p.get('type') == 'in', 'amount': money(p.get('amount')), 'reason': str(p.get('reason') or '')[:60],
+            'note': str(p.get('note') or '')[:80], 'by': who(p.get('user')), 'at': clock(p.get('occurredAt')),
+        })
+    return rows
+
+
+def payout(day, branch_id):
+    """The two figures the owner settles a day with: what reaches the bank account, and the cash."""
+    result = sources(day)
+    moves = cash_movements(day, branch_id)
+    cash_in = sum((m['amount'] for m in moves if m['in']), ZERO)
+    cash_out = sum((m['amount'] for m in moves if not m['in']), ZERO)
+    day_shifts = shifts(day, branch_id)
+    closed = [s for s in day_shifts if s['closed']]
+    total = result['total']
+    result.update(
+        cash_in=cash_in, cash_out=cash_out, cash_left=result['cash'] + cash_in - cash_out, has_moves=bool(moves),
+        shifts_closed=len(closed), shifts_open=len(day_shifts) - len(closed),
+        difference=sum((s['difference'] for s in closed), ZERO),
+        cash_share=result['cash'] / total * 100 if total else ZERO,
+        bank_share=result['bank'] / total * 100 if total else ZERO,
+    )
+    return result
+
+
 def pos_activity(day, branch_id):
     """Voids (any channel) with who and why, and the POS cash drawer's in/out."""
     voids = []
@@ -204,16 +245,7 @@ def pos_activity(day, branch_id):
             'by': who(payload.get('voidedBy')), 'invoice': str(payload.get('invoiceNo') or '')[-4:],
             'at': clock(payload.get('voidedAt')),
         })
-    events = PosEvent.objects.filter(type='cash.movement')
-    if branch_id:
-        events = events.filter(device__branch_id=branch_id)
-    cash = []
-    for event in on_day(events, day).order_by('occurred_at', 'pk'):
-        p = event.payload
-        cash.append({
-            'in': p.get('type') == 'in', 'amount': money(p.get('amount')), 'reason': str(p.get('reason') or '')[:60],
-            'note': str(p.get('note') or '')[:80], 'by': who(p.get('user')), 'at': clock(p.get('occurredAt')),
-        })
+    cash = cash_movements(day, branch_id)
     return {
         'voids': voids, 'void_total': sum((v['amount'] for v in voids), ZERO),
         'cash': cash,

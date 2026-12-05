@@ -33,7 +33,7 @@
       </div>
       <div class="dash-split day-split">
         <div><span>Tunai di laci</span><strong>{{ money.cash|rupiah }}</strong><small>Dari POS outlet</small></div>
-        <div><span>Non-tunai</span><strong>{{ money.noncash|rupiah }}</strong><small>QRIS + Grab + GoFood + Shopee</small></div>
+        <div><span>Masuk rekening</span><strong>{{ money.bank|rupiah }}</strong><small>QRIS + online food, setelah potongan</small></div>
       </div>
     </section>
 
@@ -46,7 +46,7 @@
         {% if r.online and r.gross %}<p class="day-row-note">{{ r.orders }} pesanan · bruto {{ r.gross|rupiah }} · potongan {{ r.fees|rupiah }}</p>{% endif %}
       </div>
       {% endfor %}
-      <div class="day-total"><span>Total QRIS + online</span><strong>{{ money.qris_online|rupiah }}</strong></div>
+      <div class="day-total"><span>Masuk rekening</span><strong>{{ money.bank|rupiah }}</strong></div>{% if money.unclear %}<p class="dash-money-warn"><i aria-hidden="true"></i><span><b>{{ money.unclear|rupiah }}</b> belum jelas tunai atau non-tunai, jadi tidak dihitung di rekening maupun tunai</span></p>{% endif %}
       {% if not money.total %}<p class="dash-hint">Belum ada uang masuk yang tercatat pada tanggal ini.</p>{% endif %}
     </section>
   </div>
