@@ -1,0 +1,21 @@
+{% load erp %}
+<li class="sh-item" id="shift-{{ s.id|slugify }}" style="--c: {{ s.color }}">
+  <div class="sh-item-head">
+    <div class="sh-item-who">
+      <span class="sh-avatar" aria-hidden="true">{{ s.cashier|first|upper }}</span>
+      <div><strong>{{ s.cashier }}</strong><small>{{ s.day_label }} · {{ s.opened_at|default:"–" }}–{% if s.closed %}{{ s.closed_at|default:"–" }}{% elif s.running %}sekarang{% else %}?{% endif %} · POS {{ s.device }}{% if s.closed_by and s.closed_by != s.cashier %} · ditutup {{ s.closed_by }}{% endif %}</small></div>
+    </div>
+    {% if s.running %}<span class="sh-tag sh-tag--live"><i></i>Berjalan</span>{% elif not s.closed %}<span class="sh-tag sh-tag--bad">Tidak ditutup</span>{% elif s.difference == 0 %}<span class="sh-tag sh-tag--ok">Kas pas</span>{% elif s.difference > 0 %}<span class="sh-tag sh-tag--warn">Lebih {{ s.difference|rupiah }}</span>{% else %}<span class="sh-tag sh-tag--bad">Kurang {{ s.difference|rupiah }}</span>{% endif %}
+  </div>
+  {% if s.closed %}
+  <dl class="sh-item-figures">
+    <div><dt>Penjualan</dt><dd>{{ s.sales_total|rupiah }}<small>{{ s.sales_count }} transaksi{% if s.void_count %} · {{ s.void_count }} batal{% endif %}</small></dd></div>
+    <div><dt>Tunai · QRIS</dt><dd>{{ s.cash_sales|rupiah }}<small>QRIS {{ s.qris_sales|rupiah }}</small></dd></div>
+    <div><dt>Modal awal</dt><dd>{{ s.opening_cash|rupiah }}</dd></div>
+    <div><dt>Kas dihitung</dt><dd>{{ s.counted_cash|rupiah }}<small>Seharusnya {{ s.expected_cash|rupiah }}</small></dd></div>
+  </dl>
+  {% else %}
+  <dl class="sh-item-figures"><div><dt>Modal awal</dt><dd>{{ s.opening_cash|rupiah }}</dd></div><div><dt>Status</dt><dd>{% if s.running %}Belum ditutup{% else %}Tidak ada catatan tutup shift{% endif %}<small>Ringkasan muncul setelah tutup shift</small></dd></div></dl>
+  {% endif %}
+  <div class="sh-item-foot">{% if s.note %}<p>Catatan: {{ s.note }}</p>{% endif %}<a class="dash-link" href="{% url 'daily_report' %}?day={{ s.day|date:'Y-m-d' }}">Laporan harian <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
+</li>

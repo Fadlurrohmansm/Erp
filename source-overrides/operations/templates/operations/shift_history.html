@@ -1,0 +1,189 @@
+{% extends "core/base.html" %}
+{% load static erp %}
+{% block title %}Riwayat shift{% endblock %}
+{% block breadcrumb %}Riwayat shift{% endblock %}
+{% block body_class %}erp-overview{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'core/dashboard.css' %}?v=2"><link rel="stylesheet" href="{% static 'operations/shift-history.css' %}?v=5">{% endblock %}
+{% block content %}
+<div class="dash dash-v3 sh-page">
+  <header class="dash-heading sh-heading">
+    <div class="dash-greeting">
+      <p>{{ selected_branch.name|default:business.name }} · Penjualan</p>
+      <h1>Riwayat shift</h1>
+      <p class="sh-period">{{ period.label }} · {{ period.range_label }}</p>
+    </div>
+    <div class="sh-controls">
+      <nav class="sh-seg" aria-label="Periode">
+        {% for days in ranges %}<a href="?range={{ days }}{% if cashier %}&amp;cashier={{ cashier|urlencode }}{% endif %}"{% if period.key == days|stringformat:'s' %} aria-current="page"{% endif %}>{{ days }} hari</a>{% endfor %}
+      </nav>
+      <form method="get" class="sh-filter">
+        <label class="visually-hidden" for="sh-month">Bulan</label>
+        <input id="sh-month" type="month" name="month" value="{{ month_value }}" max="{% now 'Y-m' %}"{% if period.key == 'month' %} class="is-active"{% endif %}>
+        {% if cashiers|length > 1 or cashier %}
+        <label class="visually-hidden" for="sh-cashier">Kasir</label>
+        <select id="sh-cashier" name="cashier">
+          <option value="">Semua kasir</option>
+          {% for c in cashiers %}<option value="{{ c.name }}"{% if c.name == cashier %} selected{% endif %}>{{ c.name }}</option>{% endfor %}
+        </select>
+        {% endif %}
+        <button class="dash-pill" type="submit">Tampilkan</button>
+      </form>
+    </div>
+  </header>
+
+  {% if not shifts %}
+  <section class="dash-card sh-empty">
+    <div class="sh-empty-art" aria-hidden="true"><span></span><span></span><span></span></div>
+    <h2>Belum ada shift pada periode ini</h2>
+    <p>Shift tercatat setelah kasir membuka dan menutup shift di Sayank POS yang tersambung ke ERP. Coba pilih periode yang lebih panjang{% if cashier %} atau semua kasir{% endif %}.</p>
+    <a class="dash-pill" href="{% url 'daily_report' %}">Buka laporan harian</a>
+  </section>
+  {% else %}
+
+  <div class="sh-kpis">
+    <section class="sh-kpi sh-kpi--hero" aria-label="Penjualan dari shift">
+      <span class="sh-kpi-label">Penjualan kasir</span>
+      <strong>{{ summary.sales|rupiah }}</strong>
+      <small>{{ summary.count }} transaksi dari {{ summary.closed }} shift ditutup{% if summary.voids %} · {{ summary.voids }} batal{% endif %}</small>
+      <div class="sh-split-bar" role="img" aria-label="Tunai {{ sales.cash|rupiah }}, QRIS {{ sales.qris|rupiah }}">
+        {% if sales.cash or sales.qris %}<span class="sh-cash" style="flex-grow: {{ sales.cash|stringformat:'s' }}"></span><span class="sh-qris" style="flex-grow: {{ sales.qris|stringformat:'s' }}"></span>{% endif %}
+      </div>
+      <div class="sh-legend sh-legend--light"><span><i class="sh-cash"></i>Tunai {{ sales.cash|rupiah }}</span><span><i class="sh-qris"></i>QRIS {{ sales.qris|rupiah }}</span></div>
+    </section>
+
+    <section class="sh-kpi" aria-label="Selisih kas">
+      <span class="sh-kpi-label">Selisih kas bersih</span>
+      <strong class="{% if summary.difference < 0 %}sh-bad{% elif summary.difference > 0 %}sh-warn{% endif %}">{% if summary.difference > 0 %}+{% endif %}{{ summary.difference|rupiah }}</strong>
+      <div class="sh-mini-rows">
+        <div><span><i class="sh-dot sh-dot--kurang"></i>Kurang</span><b>{{ summary.short|rupiah }}</b></div>
+        <div><span><i class="sh-dot sh-dot--lebih"></i>Lebih</span><b>{{ summary.over|rupiah }}</b></div>
+      </div>
+    </section>
+
+    <section class="sh-kpi sh-kpi--ring" aria-label="Kas pas">
+      <div class="sh-ring" style="--p: {{ summary.ring }}%"><span>{% if summary.accuracy is not None %}{{ summary.accuracy }}%{% else %}–{% endif %}</span></div>
+      <div>
+        <span class="sh-kpi-label">Kas pas</span>
+        <strong class="sh-kpi-small">{{ summary.pas }} dari {{ summary.closed }}</strong>
+        <small>shift ditutup tanpa selisih</small>
+      </div>
+    </section>
+
+    <section class="sh-kpi" aria-label="Jumlah shift">
+      <span class="sh-kpi-label">Shift</span>
+      <strong>{{ summary.shifts }}</strong>
+      <small>{% if summary.average_hours %}Rata-rata {{ summary.average_hours }} jam{% else %}Belum ada shift ditutup{% endif %}</small>
+      <div class="sh-tags">
+        {% if summary.running %}<span class="sh-tag sh-tag--live"><i></i>{{ summary.running }} berjalan</span>{% endif %}
+        {% if summary.unclosed %}<span class="sh-tag sh-tag--bad">{{ summary.unclosed }} tidak ditutup</span>{% endif %}
+        {% if not summary.running and not summary.unclosed %}<span class="sh-tag">Semua ditutup</span>{% endif %}
+      </div>
+    </section>
+  </div>
+
+  <section class="dash-card sh-card" aria-labelledby="sh-time-title">
+    <div class="dash-card-head">
+      <div><h2 id="sh-time-title">Jam kerja kasir</h2><p class="dash-label">Kapan setiap shift dibuka dan ditutup. Arahkan kursor atau ketuk bar untuk rinciannya.</p></div>
+      <div class="sh-legend">{% for c in cashiers %}{% if not cashier or c.name == cashier %}<span><i style="background: {{ c.color }}"></i>{{ c.name }}</span>{% endif %}{% endfor %}</div>
+    </div>
+    <div class="sh-gantt" role="img" aria-label="Linimasa shift kasir per hari. Rincian tiap shift ada di daftar di bawah.">
+      <div class="sh-gantt-axis" aria-hidden="true">
+        <span class="sh-gantt-gutter"></span>
+        <div class="sh-gantt-scale">{% for t in timeline.ticks %}<span class="{% if not t.major %}is-minor{% endif %}" style="left: {{ t.left }}%">{{ t.hour|stringformat:'02d' }}</span>{% endfor %}</div>
+      </div>
+      {% for lane in timeline.lanes %}
+      <div class="sh-lane{% if lane.weekend %} is-weekend{% endif %}{% if lane.day == today %} is-today{% endif %}">
+        <span class="sh-lane-day">{{ lane.label }}</span>
+        <div class="sh-lane-track">
+          {% for t in timeline.ticks %}{% if t.major %}<i class="sh-gridline" style="left: {{ t.left }}%"></i>{% endif %}{% endfor %}
+          {% for b in lane.bars %}
+          <a class="sh-bar{% if b.row.running %} is-live{% elif not b.row.closed %} is-open{% endif %}{% if b.overnight %} is-overnight{% endif %}" href="#shift-{{ b.row.id|slugify }}" style="left: {{ b.left }}%; width: {{ b.width }}%; --c: {{ b.row.color }}" title="{{ b.row.cashier }} · {{ b.row.opened_at|default:'?' }}–{% if b.row.closed %}{{ b.row.closed_at|default:'?' }}{% elif b.row.running %}sekarang{% else %}tidak ditutup{% endif %}{% if b.row.closed %} · {{ b.row.sales_total|rupiah }}{% endif %}">
+            <span>{{ b.row.cashier }}{% if b.length %} · {{ b.length }} j{% endif %}</span>
+          </a>
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="sh-legend sh-legend--keys"><span><i class="sh-key"></i>Ditutup</span><span><i class="sh-key sh-key--live"></i>Masih berjalan</span><span><i class="sh-key sh-key--open"></i>Tidak ditutup</span></div>
+  </section>
+
+  <div class="dash-grid dash-grid--analysis sh-grid">
+    <section class="dash-card sh-card" aria-labelledby="sh-diff-title">
+      <div class="dash-card-head">
+        <div><h2 id="sh-diff-title">Selisih kas per shift</h2><p class="dash-label">Kas dihitung dibanding kas seharusnya saat tutup shift</p></div>
+      </div>
+      {% if differences.bars %}
+      <div class="sh-diff" role="img" aria-label="Selisih kas tiap shift ditutup, dari yang terlama. Di atas garis berarti kas lebih, di bawah berarti kurang.">
+        <span class="sh-diff-cap sh-diff-cap--top">+{{ differences.peak|rupiah }}</span>
+        <span class="sh-diff-cap sh-diff-cap--bottom">-{{ differences.peak|rupiah }}</span>
+        <div class="sh-diff-plot">
+          {% for b in differences.bars %}
+          <a class="sh-diff-col sh-diff-col--{{ b.tone }}" href="#shift-{{ b.row.id|slugify }}" title="{{ b.row.day_label }} · {{ b.row.cashier }} · {% if b.tone == 'pas' %}Kas pas{% else %}{% if b.tone == 'lebih' %}Lebih{% else %}Kurang{% endif %} {{ b.row.difference|rupiah }}{% endif %}">
+            <span style="--h: {{ b.size }}%"></span>
+          </a>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="sh-legend"><span><i class="sh-dot sh-dot--pas"></i>Pas</span><span><i class="sh-dot sh-dot--lebih"></i>Lebih</span><span><i class="sh-dot sh-dot--kurang"></i>Kurang</span></div>
+      {% else %}<p class="dash-hint">Selisih muncul setelah ada shift yang ditutup.</p>{% endif %}
+    </section>
+
+    <section class="dash-card sh-card" aria-labelledby="sh-sales-title">
+      <div class="dash-card-head">
+        <div><h2 id="sh-sales-title">Penjualan kasir per hari</h2><p class="dash-label">Tunai dan QRIS dari ringkasan tutup shift</p></div>
+      </div>
+      {% if sales.peak %}
+      <div class="sh-cols" role="img" aria-label="Penjualan tunai dan QRIS per hari dari shift kasir.">
+        {% for b in sales.bars %}
+        <a class="sh-col{% if b.day == today %} is-today{% endif %}" href="{% url 'daily_report' %}?day={{ b.day|date:'Y-m-d' }}" title="{{ b.title }} · Tunai {{ b.cash|rupiah }} · QRIS {{ b.qris|rupiah }}{% if b.count %} · {{ b.count }} transaksi{% endif %}">
+          <span class="sh-col-stack"><span class="sh-qris" style="height: {{ b.qris_size }}%"></span><span class="sh-cash" style="height: {{ b.cash_size }}%"></span></span>
+          <small>{% if b.tick %}{{ b.label }}{% endif %}</small>
+        </a>
+        {% endfor %}
+      </div>
+      <div class="sh-legend"><span><i class="sh-cash"></i>Tunai</span><span><i class="sh-qris"></i>QRIS</span><span class="sh-legend-note">Ketuk hari untuk laporan harian</span></div>
+      {% else %}<p class="dash-hint">Penjualan muncul setelah ada shift yang ditutup.</p>{% endif %}
+    </section>
+  </div>
+
+  <section class="dash-card sh-card" aria-labelledby="sh-people-title">
+    <div class="dash-card-head"><div><h2 id="sh-people-title">Per kasir</h2><p class="dash-label">Diurutkan dari penjualan terbesar</p></div></div>
+    <div class="sh-people">
+      {% for p in people %}
+      <article class="sh-person" style="--c: {{ p.color }}">
+        <header>
+          <span class="sh-avatar" aria-hidden="true">{{ p.initial }}</span>
+          <div><strong>{{ p.name }}</strong><small>{{ p.shifts }} shift · {{ p.hours_label }} jam</small></div>
+          <div class="sh-ring sh-ring--small" style="--p: {{ p.ring }}%" title="Kas pas {{ p.pas }} dari {{ p.closed }} shift"><span>{% if p.accuracy is not None %}{{ p.accuracy }}%{% else %}–{% endif %}</span></div>
+        </header>
+        <dl>
+          <div><dt>Penjualan</dt><dd>{{ p.sales|rupiah }}</dd></div>
+          <div><dt>Rata-rata / shift</dt><dd>{{ p.average|rupiah }}</dd></div>
+          <div><dt>Kurang</dt><dd class="{% if p.short %}sh-bad{% endif %}">{{ p.short|rupiah }}</dd></div>
+          <div><dt>Lebih</dt><dd class="{% if p.over %}sh-warn{% endif %}">{{ p.over|rupiah }}</dd></div>
+        </dl>
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="dash-card sh-card" aria-labelledby="sh-list-title">
+    <div class="dash-card-head"><div><h2 id="sh-list-title">Semua shift</h2><p class="dash-label">Terbaru di atas</p></div><span class="dash-chip">{{ shifts|length }} shift</span></div>
+    <ol class="sh-list">
+      {% for s in shifts|slice:":8" %}{% include "operations/_shift_item.html" %}{% endfor %}
+    </ol>
+    {% if shifts|length > 8 %}
+    <details class="dash-details sh-more">
+      <summary>Tampilkan {{ shifts|length|add:"-8" }} shift lainnya</summary>
+      <ol class="sh-list">{% for s in shifts|slice:"8:" %}{% include "operations/_shift_item.html" %}{% endfor %}</ol>
+    </details>
+    {% endif %}
+  </section>
+  {% endif %}
+</div>
+<script>
+// A bar or column links to its shift card; open the "lainnya" list first when the card is inside it.
+(function(){function show(){var el=location.hash&&document.getElementById(location.hash.slice(1));var box=el&&el.closest('details');if(box&&!box.open){box.open=true;el.scrollIntoView({block:'center'});}}window.addEventListener('hashchange',show);show();})();
+</script>
+{% endblock %}

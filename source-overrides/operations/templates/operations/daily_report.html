@@ -52,7 +52,7 @@
   </div>
 
   <section class="dash-card" aria-label="Shift kasir">
-    <div class="dash-card-head"><div><p class="dash-label">Dari Sayank POS</p><h2>Shift kasir</h2></div>{% if shifts %}<span class="dash-chip">{{ shifts|length }} shift</span>{% endif %}</div>
+    <div class="dash-card-head"><div><p class="dash-label">Dari Sayank POS</p><h2>Shift kasir</h2></div><div class="day-shift-tools">{% if shifts %}<span class="dash-chip">{{ shifts|length }} shift</span>{% endif %}<a class="dash-link" href="{% url 'shift_history' %}">Riwayat <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div></div>
     {% if shifts %}
     <ol class="day-shifts">
       {% for s in shifts %}

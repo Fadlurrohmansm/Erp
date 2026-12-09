@@ -627,6 +627,9 @@ select:not([multiple]):not([size]) optgroup legend,select:not([multiple]):not([s
 .day-shifts{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .day-shift{background:var(--c-fill);border-radius:20px;padding:14px 16px}
 .day-shift-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.day-shift-tools{display:flex;align-items:center;gap:12px}
+.day-shift-tools .dash-link{display:inline-flex;align-items:center;gap:4px;text-decoration:none}
+.day-shift-tools .dash-link .icon{width:14px;height:14px}
 .day-shift-head strong{display:block;font-size:15px}
 .day-shift-head small{display:block;font-size:13px;color:var(--c-text-3)}
 .day-shift-figures{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:12px 0 0}
