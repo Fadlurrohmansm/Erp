@@ -70,6 +70,34 @@ class ShiftHistoryTests(PosApiBase):
         self.assertEqual(month.context['period']['key'], 'month')
         self.assertEqual(self.page(range='abc').context['period']['key'], '14')
 
+    def test_today_yesterday_and_date_range(self):
+        yesterday = self.today - timedelta(days=1)
+        self.shift('C1', self.today - timedelta(days=5), 'Rahman')
+        self.shift('C2', yesterday, 'Sari')
+        self.shift('C3', self.today, 'Rahman')
+        today = self.page(range='today')
+        self.assertEqual([s['id'] for s in today.context['shifts']], ['C3'])
+        self.assertEqual((today.context['period']['label'], today.context['period']['single']), ('Hari ini', True))
+        self.assertTrue(today.context['sales']['per_shift'])
+        self.assertEqual(len(today.context['timeline']['lanes']), 1)
+        self.assertContains(today, 'Penjualan kasir per shift')
+        self.assertEqual([s['id'] for s in self.page(range='yesterday').context['shifts']], ['C2'])
+        span = self.page(start=(self.today - timedelta(days=5)).isoformat(), end=yesterday.isoformat())
+        self.assertEqual(span.context['period']['key'], 'custom')
+        self.assertEqual(sorted(s['id'] for s in span.context['shifts']), ['C1', 'C2'])
+        self.assertFalse(span.context['sales'].get('per_shift'))
+        # reversed dates are put in order, a future end stops at today
+        flipped = self.page(start=self.today.isoformat(), end=yesterday.isoformat()).context['period']
+        self.assertEqual((flipped['start'], flipped['end']), (yesterday, self.today))
+        future = self.page(start=yesterday.isoformat(), end=(self.today + timedelta(days=9)).isoformat())
+        self.assertEqual(future.context['period']['end'], self.today)
+
+    def test_long_range_is_capped(self):
+        res = self.page(start='2020-01-01', end=self.today.isoformat())
+        period = res.context['period']
+        self.assertEqual((period['end'] - period['start']).days, 91)
+        self.assertEqual(self.page(start='bukan-tanggal').context['period']['key'], '14')
+
     def test_overnight_shift_pairs_with_next_day_close(self):
         d = self.today - timedelta(days=1)
         self.when = f'{d.isoformat()}T22:00:00+07:00'

@@ -18,6 +18,8 @@ from .models import PosEvent
 ZERO = Decimal(0)
 TYPES = ('shift.opened', 'shift.closed')
 RANGES = (7, 14, 30)
+PRESETS = [('today', 'Hari ini'), ('yesterday', 'Kemarin')] + [(str(n), f'{n} hari') for n in RANGES]
+MAX_DAYS = 92
 COLORS = ('#1f8a4c', '#3d6fb4', '#b7791f', '#8e5bb5', '#d0605e', '#2a9d9a')
 SHORT_DAYS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
 SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
@@ -43,8 +45,32 @@ def pct(value):
     return f'{max(0.0, min(100.0, float(value))):.2f}'
 
 
+def parse_day(value):
+    try:
+        day = date.fromisoformat(str(value))
+    except (TypeError, ValueError):
+        return None
+    return day if 2000 <= day.year <= 2100 else None
+
+
+def span_label(start, end):
+    if start == end:
+        return f'{start.day} {SHORT_MONTHS[start.month - 1]} {start.year}'
+    head = f'{start.day} {SHORT_MONTHS[start.month - 1]}' + (f' {start.year}' if start.year != end.year else '')
+    return f'{head} – {end.day} {SHORT_MONTHS[end.month - 1]} {end.year}'
+
+
 def pick_period(params, today):
-    """(start, end, key, label) from ?range=7|14|30 or ?month=YYYY-MM; 14 days by default."""
+    """(start, end, key, label) from ?range=today|yesterday|7|14|30, ?start=&end= or ?month=YYYY-MM.
+
+    14 days by default. A custom range is put in order, kept up to today and capped at MAX_DAYS.
+    """
+    first, last = parse_day(params.get('start')), parse_day(params.get('end'))
+    if first or last:
+        first, last = first or last, last or first
+        first, last = sorted((min(first, today), min(last, today)))
+        first = max(first, last - timedelta(days=MAX_DAYS - 1))
+        return first, last, 'custom', 'Rentang tanggal'
     month = params.get('month', '')
     try:
         first = date.fromisoformat(f'{month}-01')
@@ -53,11 +79,13 @@ def pick_period(params, today):
             return first, min(last, today), 'month', f'{MONTHS[first.month - 1]} {first.year}'
     except ValueError:
         pass
-    try:
-        days = int(params.get('range', 14))
-    except (TypeError, ValueError):
-        days = 14
-    days = days if days in RANGES else 14
+    key = str(params.get('range', '14'))
+    if key == 'today':
+        return today, today, key, 'Hari ini'
+    if key == 'yesterday':
+        day = today - timedelta(days=1)
+        return day, day, key, 'Kemarin'
+    days = int(key) if key in {str(n) for n in RANGES} else 14
     return today - timedelta(days=days - 1), today, str(days), f'{days} hari terakhir'
 
 
@@ -201,6 +229,20 @@ def sales_by_day(rows, days):
             'cash': sum((b['cash'] for b in bars), ZERO), 'qris': sum((b['qris'] for b in bars), ZERO)}
 
 
+def sales_by_shift(rows):
+    """For a single day: cash and QRIS of each closed shift, in the order they opened."""
+    closed = [r for r in rows if r['closed']]
+    peak = max((r['cash_sales'] + r['qris_sales'] for r in closed), default=ZERO)
+    bars = [{
+        'row': row, 'label': row['opened_at'] or '–', 'title': f'{row["cashier"]} · {row["opened_at"]}–{row["closed_at"]}',
+        'cash': row['cash_sales'], 'qris': row['qris_sales'], 'count': row['sales_count'], 'tick': True,
+        'cash_size': pct(row['cash_sales'] / peak * 100 if peak else 0),
+        'qris_size': pct(row['qris_sales'] / peak * 100 if peak else 0),
+    } for row in closed]
+    return {'bars': bars, 'peak': peak, 'per_shift': True,
+            'cash': sum((r['cash_sales'] for r in closed), ZERO), 'qris': sum((r['qris_sales'] for r in closed), ZERO)}
+
+
 def per_cashier(rows, colors):
     people = {}
     for row in rows:
@@ -266,16 +308,17 @@ def shift_history(request):
     days = [start + timedelta(days=i) for i in range((end - start).days + 1)]
     now = timezone.localtime()
     return render(request, 'operations/shift_history.html', {
-        'period': {'start': start, 'end': end, 'key': key, 'label': label,
-                   'range_label': f'{start.day} {SHORT_MONTHS[start.month - 1]} – {end.day} {SHORT_MONTHS[end.month - 1]} {end.year}'},
-        'ranges': RANGES,
-        'month_value': start.strftime('%Y-%m') if key == 'month' else today.strftime('%Y-%m'),
+        'period': {'start': start, 'end': end, 'key': key, 'label': label, 'range_label': span_label(start, end),
+                   'single': start == end},
+        'presets': PRESETS,
+        'start_value': start.isoformat(),
+        'end_value': end.isoformat(),
         'cashiers': [{'name': n, 'color': colors[n]} for n in names],
         'cashier': cashier,
         'summary': summarize(rows),
         'timeline': timeline(rows, days, now),
         'differences': difference_chart(rows),
-        'sales': sales_by_day(rows, days),
+        'sales': sales_by_shift(rows) if start == end else sales_by_day(rows, days),
         'people': per_cashier(rows, colors),
         'shifts': list(reversed(rows)),
         'today': today,

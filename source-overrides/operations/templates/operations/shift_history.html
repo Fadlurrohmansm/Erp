@@ -3,7 +3,7 @@
 {% block title %}Riwayat shift{% endblock %}
 {% block breadcrumb %}Riwayat shift{% endblock %}
 {% block body_class %}erp-overview{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'core/dashboard.css' %}?v=2"><link rel="stylesheet" href="{% static 'operations/shift-history.css' %}?v=5">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'core/dashboard.css' %}?v=2"><link rel="stylesheet" href="{% static 'operations/shift-history.css' %}?v=8">{% endblock %}
 {% block content %}
 <div class="dash dash-v3 sh-page">
   <header class="dash-heading sh-heading">
@@ -14,11 +14,15 @@
     </div>
     <div class="sh-controls">
       <nav class="sh-seg" aria-label="Periode">
-        {% for days in ranges %}<a href="?range={{ days }}{% if cashier %}&amp;cashier={{ cashier|urlencode }}{% endif %}"{% if period.key == days|stringformat:'s' %} aria-current="page"{% endif %}>{{ days }} hari</a>{% endfor %}
+        {% for key, name in presets %}<a href="?range={{ key }}{% if cashier %}&amp;cashier={{ cashier|urlencode }}{% endif %}"{% if period.key == key %} aria-current="page"{% endif %}>{{ name }}</a>{% endfor %}
       </nav>
-      <form method="get" class="sh-filter">
-        <label class="visually-hidden" for="sh-month">Bulan</label>
-        <input id="sh-month" type="month" name="month" value="{{ month_value }}" max="{% now 'Y-m' %}"{% if period.key == 'month' %} class="is-active"{% endif %}>
+      <form method="get" class="sh-filter{% if period.key == 'custom' %} is-active{% endif %}">
+        <div class="sh-range" role="group" aria-label="Rentang tanggal">
+          <label for="sh-start">Dari</label>
+          <input id="sh-start" type="date" name="start" value="{{ start_value }}" max="{% now 'Y-m-d' %}">
+          <label for="sh-end">sampai</label>
+          <input id="sh-end" type="date" name="end" value="{{ end_value }}" max="{% now 'Y-m-d' %}">
+        </div>
         {% if cashiers|length > 1 or cashier %}
         <label class="visually-hidden" for="sh-cashier">Kasir</label>
         <select id="sh-cashier" name="cashier">
@@ -131,18 +135,18 @@
 
     <section class="dash-card sh-card" aria-labelledby="sh-sales-title">
       <div class="dash-card-head">
-        <div><h2 id="sh-sales-title">Penjualan kasir per hari</h2><p class="dash-label">Tunai dan QRIS dari ringkasan tutup shift</p></div>
+        <div><h2 id="sh-sales-title">Penjualan kasir per {% if sales.per_shift %}shift{% else %}hari{% endif %}</h2><p class="dash-label">Tunai dan QRIS dari ringkasan tutup shift</p></div>
       </div>
       {% if sales.peak %}
       <div class="sh-cols" role="img" aria-label="Penjualan tunai dan QRIS per hari dari shift kasir.">
         {% for b in sales.bars %}
-        <a class="sh-col{% if b.day == today %} is-today{% endif %}" href="{% url 'daily_report' %}?day={{ b.day|date:'Y-m-d' }}" title="{{ b.title }} · Tunai {{ b.cash|rupiah }} · QRIS {{ b.qris|rupiah }}{% if b.count %} · {{ b.count }} transaksi{% endif %}">
+        <a class="sh-col{% if b.day == today %} is-today{% endif %}{% if sales.per_shift %} is-shift{% endif %}" href="{% if sales.per_shift %}#shift-{{ b.row.id|slugify }}{% else %}{% url 'daily_report' %}?day={{ b.day|date:'Y-m-d' }}{% endif %}"{% if sales.per_shift %} style="--c: {{ b.row.color }}"{% endif %} title="{{ b.title }} · Tunai {{ b.cash|rupiah }} · QRIS {{ b.qris|rupiah }}{% if b.count %} · {{ b.count }} transaksi{% endif %}">
           <span class="sh-col-stack"><span class="sh-qris" style="height: {{ b.qris_size }}%"></span><span class="sh-cash" style="height: {{ b.cash_size }}%"></span></span>
           <small>{% if b.tick %}{{ b.label }}{% endif %}</small>
         </a>
         {% endfor %}
       </div>
-      <div class="sh-legend"><span><i class="sh-cash"></i>Tunai</span><span><i class="sh-qris"></i>QRIS</span><span class="sh-legend-note">Ketuk hari untuk laporan harian</span></div>
+      <div class="sh-legend"><span><i class="sh-cash"></i>Tunai</span><span><i class="sh-qris"></i>QRIS</span><span class="sh-legend-note">{% if sales.per_shift %}Ketuk batang untuk rincian shift{% else %}Ketuk hari untuk laporan harian{% endif %}</span></div>
       {% else %}<p class="dash-hint">Penjualan muncul setelah ada shift yang ditutup.</p>{% endif %}
     </section>
   </div>

@@ -92,7 +92,7 @@
 .sh-diff-cap{position:absolute;left:0;font-size:11px;color:var(--c-text-3);font-variant-numeric:tabular-nums}
 .sh-diff-cap--top{top:0}
 .sh-diff-cap--bottom{bottom:12px}
-.sh-diff-plot{display:flex;align-items:stretch;gap:3px;height:200px;margin:0 0 12px;padding:18px 0;background:linear-gradient(to bottom,transparent calc(50% - .5px),var(--c-line-2) calc(50% - .5px),var(--c-line-2) calc(50% + .5px),transparent calc(50% + .5px))}
+.sh-diff-plot{display:flex;align-items:stretch;justify-content:center;gap:3px;height:200px;margin:0 0 12px;padding:18px 0;background:linear-gradient(to bottom,transparent calc(50% - .5px),var(--c-line-2) calc(50% - .5px),var(--c-line-2) calc(50% + .5px),transparent calc(50% + .5px))}
 .sh-diff-col{position:relative;flex:1 1 0;min-width:4px;max-width:28px;border-radius:6px;transition:background-color .15s var(--ease)}
 .sh-diff-col:hover,.sh-diff-col:focus-visible{background:var(--c-fill)}
 .sh-diff-col span{position:absolute;left:15%;right:15%;height:max(calc(var(--h) * .5),2px);border-radius:4px}
@@ -185,3 +185,21 @@
 .sh-more{margin-top:12px}
 .sh-more>summary{cursor:pointer;padding:6px 0}
 .sh-more .sh-list{margin-top:10px}
+
+/* Date range in the filter form */
+.sh-range{display:flex;align-items:center;gap:6px;height:40px;padding:0 6px 0 14px;border-radius:999px;background:#fff;border:1px solid var(--c-line-2)}
+.sh-range label{font-size:13px;color:var(--c-text-3);white-space:nowrap}
+/* the global input rules are very specific and load later, so these need !important */
+.sh-filter .sh-range input{width:auto!important;height:34px!important;min-height:34px!important;padding:0 6px!important;border:0!important;border-radius:999px!important;background:transparent!important;box-shadow:none!important;font-size:14px!important}
+.sh-filter.is-active .sh-range{border-color:var(--g);box-shadow:0 0 0 1px var(--g)}
+.sh-col.is-shift small{color:var(--c);font-weight:600}
+.sh-cols:has(.is-shift){justify-content:center}
+.sh-cols .sh-col.is-shift{max-width:72px}
+@media (max-width:720px){
+  .sh-seg{overflow-x:auto;scrollbar-width:none}
+  .sh-seg::-webkit-scrollbar{display:none}
+  .sh-seg a{flex:1 0 auto;padding:0 12px}
+  .sh-range{flex:1 1 100%;min-width:0;padding-left:12px}
+  .sh-filter .sh-range input{flex:1 1 0;min-width:0;font-size:16px!important;padding:0 2px!important}
+  .sh-range{gap:4px;padding-right:4px}
+}
