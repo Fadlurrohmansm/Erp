@@ -3,7 +3,7 @@
 {% block title %}Riwayat shift{% endblock %}
 {% block breadcrumb %}Riwayat shift{% endblock %}
 {% block body_class %}erp-overview{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'core/dashboard.css' %}?v=2"><link rel="stylesheet" href="{% static 'operations/shift-history.css' %}?v=10">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'core/dashboard.css' %}?v=2"><link rel="stylesheet" href="{% static 'operations/shift-history.css' %}?v=12">{% endblock %}
 {% block content %}
 <div class="dash dash-v3 sh-page">
   <header class="dash-heading sh-heading">
@@ -12,11 +12,16 @@
       <h1>Riwayat shift</h1>
       <p class="sh-period">{{ period.label }} · {{ period.range_label }}</p>
     </div>
-    <div class="sh-controls">
+    <div class="sh-controls{% if period.key == 'custom' or cashier %} is-open{% endif %}" data-sh-controls>
       <nav class="sh-seg" aria-label="Periode">
         {% for key, name in presets %}<a href="?range={{ key }}{% if cashier %}&amp;cashier={{ cashier|urlencode }}{% endif %}"{% if period.key == key %} aria-current="page"{% endif %}>{{ name }}</a>{% endfor %}
       </nav>
-      <form method="get" class="sh-filter{% if period.key == 'custom' %} is-active{% endif %}">
+      <button type="button" class="sh-toggle" aria-controls="sh-filter" aria-expanded="{% if period.key == 'custom' or cashier %}true{% else %}false{% endif %}">
+        <svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg>
+        <span>{% if period.key == 'custom' %}{{ period.range_label }}{% else %}Rentang tanggal{% endif %}{% if cashier %} · {{ cashier }}{% elif cashiers|length > 1 %} · semua kasir{% endif %}</span>
+        <svg class="icon sh-toggle-chev" aria-hidden="true"><use href="#i-chev"/></svg>
+      </button>
+      <form method="get" id="sh-filter" class="sh-filter{% if period.key == 'custom' %} is-active{% endif %}">
         <div class="sh-range" role="group" aria-label="Rentang tanggal">
           <label for="sh-start">Dari</label>
           <input id="sh-start" type="date" name="start" value="{{ start_value }}" max="{% now 'Y-m-d' %}">
@@ -65,15 +70,15 @@
     </section>
 
     <section class="sh-kpi sh-kpi--ring" aria-label="Kas pas">
-      <div class="sh-ring" style="--p: {{ summary.ring }}%"><span>{% if summary.accuracy is not None %}{{ summary.accuracy }}%{% else %}–{% endif %}</span></div>
-      <div>
-        <span class="sh-kpi-label">Kas pas</span>
-        <strong class="sh-kpi-small">{{ summary.pas }} dari {{ summary.counted }}</strong>
-        <small>shift ditutup tanpa selisih{% if summary.owner_days %} · Owner Kasir tidak dihitung{% endif %}</small>
+      <span class="sh-kpi-label">Kas pas</span>
+      <div class="sh-ring-row">
+        <div class="sh-ring" style="--p: {{ summary.ring }}%"><span>{% if summary.accuracy is not None %}{{ summary.accuracy }}%{% else %}–{% endif %}</span></div>
+        <strong>{{ summary.pas }} dari {{ summary.counted }}</strong>
       </div>
+      <small>shift tanpa selisih{% if summary.owner_days %}, di luar Owner Kasir{% endif %}</small>
     </section>
 
-    <section class="sh-kpi" aria-label="Jumlah shift">
+    <section class="sh-kpi sh-kpi--count" aria-label="Jumlah shift">
       <span class="sh-kpi-label">Shift</span>
       <strong>{{ summary.shifts }}</strong>
       <small>{% if summary.average_hours %}Rata-rata {{ summary.average_hours }} jam{% else %}Belum ada shift ditutup{% endif %}</small>
@@ -85,9 +90,38 @@
     </section>
   </div>
 
+  {% if combined %}
+  <section class="dash-card sh-card sh-combined" aria-labelledby="sh-combined-title">
+    <div class="dash-card-head"><div><h2 id="sh-combined-title">Kasir + owner</h2><p class="dash-label">Shift kasir yang ditutup ditambah penjualan owner</p></div></div>
+    <div class="sh-combined-grid">
+      <div class="sh-combined-col">
+        <span class="sh-kpi-label">Tunai</span>
+        <strong>{{ combined.cash.total|rupiah }}</strong>
+        <div class="sh-mini-rows">
+          <div><span><i class="sh-dot sh-dot--shift"></i>Laci kasir</span><b>{{ combined.cash.shift|rupiah }}</b></div>
+          <div><span><i class="sh-dot sh-dot--owner"></i>Dipegang owner</span><b>{{ combined.cash.owner|rupiah }}</b></div>
+        </div>
+      </div>
+      <div class="sh-combined-col">
+        <span class="sh-kpi-label">QRIS</span>
+        <strong>{{ combined.qris.total|rupiah }}</strong>
+        <div class="sh-mini-rows">
+          <div><span><i class="sh-dot sh-dot--shift"></i>Shift kasir</span><b>{{ combined.qris.shift|rupiah }}</b></div>
+          <div><span><i class="sh-dot sh-dot--owner"></i>Owner</span><b>{{ combined.qris.owner|rupiah }}</b></div>
+        </div>
+      </div>
+      <div class="sh-combined-col sh-combined-col--total">
+        <span class="sh-kpi-label">Total tunai + QRIS</span>
+        <strong>{{ combined.total|rupiah }}</strong>
+        <small>Kasir dan owner digabung</small>
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
   <section class="dash-card sh-card" aria-labelledby="sh-time-title">
     <div class="dash-card-head">
-      <div><h2 id="sh-time-title">Jam kerja kasir</h2><p class="dash-label">Kapan setiap shift dibuka dan ditutup. Arahkan kursor atau ketuk bar untuk rinciannya.</p></div>
+      <div><h2 id="sh-time-title">Jam kerja kasir</h2><p class="dash-label">Kapan tiap shift dibuka dan ditutup, ketuk bar untuk rincian</p></div>
       <div class="sh-legend">{% for c in cashiers %}{% if not cashier or c.name == cashier %}<span><i style="background: {{ c.color }}"></i>{{ c.name }}</span>{% endif %}{% endfor %}</div>
     </div>
     <div class="sh-gantt" role="img" aria-label="Linimasa shift kasir per hari. Rincian tiap shift ada di daftar di bawah.">
@@ -153,8 +187,8 @@
   </div>
 
   <section class="dash-card sh-card" aria-labelledby="sh-people-title">
-    <div class="dash-card-head"><div><h2 id="sh-people-title">Per kasir</h2><p class="dash-label">Diurutkan dari penjualan terbesar</p></div></div>
-    <div class="sh-people">
+    <div class="dash-card-head"><div><h2 id="sh-people-title">Per kasir</h2><p class="dash-label">Dari penjualan terbesar</p></div></div>
+    <div class="sh-people" tabindex="0" aria-label="Kartu per kasir, geser untuk melihat semua">
       {% for p in people %}
       <article class="sh-person{% if p.owner %} is-owner{% endif %}" style="--c: {{ p.color }}">
         <header>
@@ -199,6 +233,7 @@
 </div>
 <script>
 // A bar or column links to its shift card; open the "lainnya" list first when the card is inside it.
+(function(){var box=document.querySelector('[data-sh-controls]');if(!box)return;var btn=box.querySelector('.sh-toggle');btn.addEventListener('click',function(){var open=box.classList.toggle('is-open');btn.setAttribute('aria-expanded',open?'true':'false');});})();
 (function(){function show(){var el=location.hash&&document.getElementById(location.hash.slice(1));var box=el&&el.closest('details');if(box&&!box.open){box.open=true;el.scrollIntoView({block:'center'});}}window.addEventListener('hashchange',show);show();})();
 </script>
 {% endblock %}

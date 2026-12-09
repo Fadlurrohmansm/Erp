@@ -13,6 +13,13 @@
     <div><dt>Tunai · QRIS</dt><dd>{{ s.cash_sales|rupiah }}<small>QRIS {{ s.qris_sales|rupiah }}</small></dd></div>
     <div><dt>Kas</dt><dd>Dipegang owner<small>Tidak masuk laci kasir</small></dd></div>
   </dl>
+  {% if s.combined %}
+  <dl class="sh-item-figures sh-item-combined">
+    <div><dt>Tunai hari ini · kasir + owner</dt><dd>{{ s.combined.cash.total|rupiah }}<small>Laci {{ s.combined.cash.shift|rupiah }} + owner {{ s.combined.cash.owner|rupiah }}</small></dd></div>
+    <div><dt>QRIS hari ini · kasir + owner</dt><dd>{{ s.combined.qris.total|rupiah }}<small>Kasir {{ s.combined.qris.shift|rupiah }} + owner {{ s.combined.qris.owner|rupiah }}</small></dd></div>
+    <div><dt>Total hari ini</dt><dd>{{ s.combined.total|rupiah }}<small>Tunai + QRIS</small></dd></div>
+  </dl>
+  {% endif %}
   {% elif s.closed %}
   <dl class="sh-item-figures">
     <div><dt>Penjualan</dt><dd>{{ s.sales_total|rupiah }}<small>{{ s.sales_count }} transaksi{% if s.void_count %} · {{ s.void_count }} batal{% endif %}</small></dd></div>

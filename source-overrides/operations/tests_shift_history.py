@@ -147,6 +147,16 @@ class ShiftHistoryTests(PosApiBase):
         self.assertEqual(people['Owner Kasir']['cash'], Decimal('20000'))
         self.assertContains(res, 'Tanpa hitung kas')
         self.assertContains(res, 'Dipegang owner')
+        # drawer cash and QRIS with the owner's sales added, for the period and on the owner's day
+        combined = res.context['combined']
+        self.assertEqual((combined['cash']['shift'], combined['cash']['owner'], combined['cash']['total']),
+                         (Decimal('300000'), Decimal('20000'), Decimal('320000')))
+        self.assertEqual((combined['qris']['shift'], combined['qris']['owner'], combined['qris']['total']),
+                         (Decimal('200000'), Decimal('56000'), Decimal('256000')))
+        self.assertEqual(combined['total'], Decimal('576000'))
+        self.assertEqual(row['combined'], combined)
+        self.assertContains(res, 'Kasir + owner')
+        self.assertIsNone(self.page(range='yesterday').context['combined'])
         only = self.page(range='today', cashier='Owner Kasir').context['shifts']
         self.assertEqual([s['kind'] for s in only], ['owner'])
 

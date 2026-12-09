@@ -362,6 +362,29 @@ def per_cashier(rows, colors):
     return result
 
 
+def combined(rows):
+    """Cash and QRIS from the cashiers' shifts plus the owner's own sales, for the period and per day.
+
+    Shift money is what the cashier's drawer took (cash) and what came in by QRIS during closed shifts;
+    owner money is the owner's sales outside any shift. Each owner row gets that day's totals too.
+    """
+    shifts = [r for r in rows if r['kind'] == 'shift' and r['closed']]
+    owners = [r for r in rows if r['kind'] == 'owner']
+
+    def totals(shift_rows, owner_rows):
+        cash = {'shift': sum((r['cash_sales'] for r in shift_rows), ZERO),
+                'owner': sum((r['cash_sales'] for r in owner_rows), ZERO)}
+        qris = {'shift': sum((r['qris_sales'] for r in shift_rows), ZERO),
+                'owner': sum((r['qris_sales'] for r in owner_rows), ZERO)}
+        cash['total'] = cash['shift'] + cash['owner']
+        qris['total'] = qris['shift'] + qris['owner']
+        return {'cash': cash, 'qris': qris, 'total': cash['total'] + qris['total']}
+
+    for owner in owners:
+        owner['combined'] = totals([r for r in shifts if r['day'] == owner['day']], [owner])
+    return totals(shifts, owners) if owners else None
+
+
 def summarize(rows):
     closed = [r for r in rows if r['closed']]
     counted = [r for r in closed if r['difference'] is not None]
@@ -414,6 +437,7 @@ def shift_history(request):
         'cashiers': [{'name': n, 'color': colors[n]} for n in names],
         'cashier': cashier,
         'summary': summarize(rows),
+        'combined': combined(rows),
         'timeline': timeline(rows, days, now),
         'differences': difference_chart(rows),
         'sales': sales_by_shift(rows) if start == end else sales_by_day(rows, days),
