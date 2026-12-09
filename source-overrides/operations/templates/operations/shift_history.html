@@ -3,7 +3,7 @@
 {% block title %}Riwayat shift{% endblock %}
 {% block breadcrumb %}Riwayat shift{% endblock %}
 {% block body_class %}erp-overview{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'core/dashboard.css' %}?v=2"><link rel="stylesheet" href="{% static 'operations/shift-history.css' %}?v=8">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'core/dashboard.css' %}?v=2"><link rel="stylesheet" href="{% static 'operations/shift-history.css' %}?v=10">{% endblock %}
 {% block content %}
 <div class="dash dash-v3 sh-page">
   <header class="dash-heading sh-heading">
@@ -68,8 +68,8 @@
       <div class="sh-ring" style="--p: {{ summary.ring }}%"><span>{% if summary.accuracy is not None %}{{ summary.accuracy }}%{% else %}–{% endif %}</span></div>
       <div>
         <span class="sh-kpi-label">Kas pas</span>
-        <strong class="sh-kpi-small">{{ summary.pas }} dari {{ summary.closed }}</strong>
-        <small>shift ditutup tanpa selisih</small>
+        <strong class="sh-kpi-small">{{ summary.pas }} dari {{ summary.counted }}</strong>
+        <small>shift ditutup tanpa selisih{% if summary.owner_days %} · Owner Kasir tidak dihitung{% endif %}</small>
       </div>
     </section>
 
@@ -96,7 +96,7 @@
         <div class="sh-gantt-scale">{% for t in timeline.ticks %}<span class="{% if not t.major %}is-minor{% endif %}" style="left: {{ t.left }}%">{{ t.hour|stringformat:'02d' }}</span>{% endfor %}</div>
       </div>
       {% for lane in timeline.lanes %}
-      <div class="sh-lane{% if lane.weekend %} is-weekend{% endif %}{% if lane.day == today %} is-today{% endif %}">
+      <div class="sh-lane{% if lane.weekend %} is-weekend{% endif %}{% if lane.day == today %} is-today{% endif %}{% if lane.owner %} has-owner{% endif %}">
         <span class="sh-lane-day">{{ lane.label }}</span>
         <div class="sh-lane-track">
           {% for t in timeline.ticks %}{% if t.major %}<i class="sh-gridline" style="left: {{ t.left }}%"></i>{% endif %}{% endfor %}
@@ -105,11 +105,12 @@
             <span>{{ b.row.cashier }}{% if b.length %} · {{ b.length }} j{% endif %}</span>
           </a>
           {% endfor %}
+          {% if lane.owner %}<a class="sh-owner-marks" href="#shift-{{ lane.owner.row.id|slugify }}" style="--c: {{ lane.owner.row.color }}" title="Owner Kasir · {{ lane.owner.row.sales_count }} transaksi · {{ lane.owner.row.sales_total|rupiah }}">{% for m in lane.owner.marks %}<i style="left: {{ m.left }}%"></i>{% endfor %}<span class="visually-hidden">Owner Kasir, {{ lane.owner.row.sales_count }} transaksi</span></a>{% endif %}
         </div>
       </div>
       {% endfor %}
     </div>
-    <div class="sh-legend sh-legend--keys"><span><i class="sh-key"></i>Ditutup</span><span><i class="sh-key sh-key--live"></i>Masih berjalan</span><span><i class="sh-key sh-key--open"></i>Tidak ditutup</span></div>
+    <div class="sh-legend sh-legend--keys"><span><i class="sh-key"></i>Ditutup</span><span><i class="sh-key sh-key--live"></i>Masih berjalan</span><span><i class="sh-key sh-key--open"></i>Tidak ditutup</span>{% if summary.owner_days %}<span><i class="sh-key sh-key--owner"></i>Owner Kasir: satu titik satu transaksi</span>{% endif %}</div>
   </section>
 
   <div class="dash-grid dash-grid--analysis sh-grid">
@@ -155,17 +156,27 @@
     <div class="dash-card-head"><div><h2 id="sh-people-title">Per kasir</h2><p class="dash-label">Diurutkan dari penjualan terbesar</p></div></div>
     <div class="sh-people">
       {% for p in people %}
-      <article class="sh-person" style="--c: {{ p.color }}">
+      <article class="sh-person{% if p.owner %} is-owner{% endif %}" style="--c: {{ p.color }}">
         <header>
           <span class="sh-avatar" aria-hidden="true">{{ p.initial }}</span>
+          {% if p.owner %}
+          <div><strong>{{ p.name }}</strong><small>{{ p.shifts }} hari · tanpa shift dan hitung kas</small></div>
+          {% else %}
           <div><strong>{{ p.name }}</strong><small>{{ p.shifts }} shift · {{ p.hours_label }} jam</small></div>
-          <div class="sh-ring sh-ring--small" style="--p: {{ p.ring }}%" title="Kas pas {{ p.pas }} dari {{ p.closed }} shift"><span>{% if p.accuracy is not None %}{{ p.accuracy }}%{% else %}–{% endif %}</span></div>
+          <div class="sh-ring sh-ring--small" style="--p: {{ p.ring }}%" title="Kas pas {{ p.pas }} dari {{ p.counted }} shift"><span>{% if p.accuracy is not None %}{{ p.accuracy }}%{% else %}–{% endif %}</span></div>
+          {% endif %}
         </header>
         <dl>
           <div><dt>Penjualan</dt><dd>{{ p.sales|rupiah }}</dd></div>
+          {% if p.owner %}
+          <div><dt>Rata-rata / hari</dt><dd>{{ p.average|rupiah }}</dd></div>
+          <div><dt>Transaksi</dt><dd>{{ p.count }}</dd></div>
+          <div><dt>Tunai di owner</dt><dd>{{ p.cash|rupiah }}</dd></div>
+          {% else %}
           <div><dt>Rata-rata / shift</dt><dd>{{ p.average|rupiah }}</dd></div>
           <div><dt>Kurang</dt><dd class="{% if p.short %}sh-bad{% endif %}">{{ p.short|rupiah }}</dd></div>
           <div><dt>Lebih</dt><dd class="{% if p.over %}sh-warn{% endif %}">{{ p.over|rupiah }}</dd></div>
+          {% endif %}
         </dl>
       </article>
       {% endfor %}

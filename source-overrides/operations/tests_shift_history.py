@@ -111,6 +111,45 @@ class ShiftHistoryTests(PosApiBase):
         (bar,) = [b for lane in res.context['timeline']['lanes'] for b in lane['bars']]
         self.assertTrue(bar['overnight'])
 
+    def owner_sale(self, n, at, shift_id=None, cash=20000, qris=18000):
+        self.when = f'{self.today.isoformat()}T{at}:00+07:00'
+        payload = self.sale_payload(id=f'01JEXABCDEFGHJKMNPQRSTV{n:03d}', invoiceNo=f'SS1-OWNER-{n}',
+                                    cashier={'id': 'o1', 'name': 'Fadlur', 'role': 'owner'}, shiftId=shift_id,
+                                    payments=[{'method': 'cash', 'amount': cash, 'tendered': cash, 'change': 0},
+                                              {'method': 'qris', 'amount': qris}])
+        res = self.post_event('sale.created', payload)
+        self.assertEqual(res.status_code, 201, res.content)
+        return payload
+
+    def test_owner_sales_become_owner_kasir(self):
+        self.shift('S1', self.today, 'Rahman', diff=0)
+        self.owner_sale(1, '10:05')
+        voided = self.owner_sale(2, '13:30')
+        self.owner_sale(3, '19:45', cash=0, qris=38000)
+        self.owner_sale(4, '12:00', shift_id='S1')  # an older owner sale inside a cashier shift: not counted again
+        self.when = f'{self.today.isoformat()}T14:00:00+07:00'
+        self.post_event('sale.voided', {'id': voided['id'], 'reason': 'Dobel input', 'voidedBy': {'name': 'Fadlur'}})
+        res = self.page(range='today')
+        owner = [s for s in res.context['shifts'] if s['kind'] == 'owner']
+        self.assertEqual(len(owner), 1)
+        row = owner[0]
+        self.assertEqual((row['cashier'], row['opened_at'], row['closed_at']), ('Owner Kasir', '10.05', '19.45'))
+        self.assertEqual((row['sales_count'], row['void_count']), (2, 1))
+        self.assertEqual((row['sales_total'], row['cash_sales'], row['qris_sales']),
+                         (Decimal('76000'), Decimal('20000'), Decimal('56000')))
+        summary = res.context['summary']
+        # the cash count only knows Rahman's shift: Owner Kasir adds sales, not a "kas pas" shift
+        self.assertEqual((summary['counted'], summary['pas'], summary['accuracy']), (1, 1, 100))
+        self.assertEqual(summary['sales'], Decimal('576000'))
+        self.assertEqual([b['row']['kind'] for b in res.context['differences']['bars']], ['shift'])
+        people = {p['name']: p for p in res.context['people']}
+        self.assertTrue(people['Owner Kasir']['owner'])
+        self.assertEqual(people['Owner Kasir']['cash'], Decimal('20000'))
+        self.assertContains(res, 'Tanpa hitung kas')
+        self.assertContains(res, 'Dipegang owner')
+        only = self.page(range='today', cashier='Owner Kasir').context['shifts']
+        self.assertEqual([s['kind'] for s in only], ['owner'])
+
     def test_empty_and_login(self):
         self.assertContains(self.page(), 'Belum ada shift pada periode ini')
         self.client.logout()

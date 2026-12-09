@@ -20,6 +20,8 @@ TYPES = ('shift.opened', 'shift.closed')
 RANGES = (7, 14, 30)
 PRESETS = [('today', 'Hari ini'), ('yesterday', 'Kemarin')] + [(str(n), f'{n} hari') for n in RANGES]
 MAX_DAYS = 92
+OWNER_NAME = 'Owner Kasir'
+OWNER_COLOR = '#4b5563'
 COLORS = ('#1f8a4c', '#3d6fb4', '#b7791f', '#8e5bb5', '#d0605e', '#2a9d9a')
 SHORT_DAYS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
 SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
@@ -90,7 +92,14 @@ def pick_period(params, today):
 
 
 def collect(start, end, branch_id):
-    """Shifts that opened (or, lacking an open event, closed) between start and end, oldest first."""
+    """Cashier shifts and "Owner Kasir" days between start and end, oldest first."""
+    rows = shift_rows(start, end, branch_id) + owner_rows(start, end, branch_id)
+    rows.sort(key=lambda r: (r['day'], r['began'] or datetime.min.replace(tzinfo=timezone.get_current_timezone())))
+    return rows
+
+
+def shift_rows(start, end, branch_id):
+    """Shifts that opened (or, lacking an open event, closed) between start and end."""
     events = PosEvent.objects.select_related('device').filter(type__in=TYPES).exclude(status='rejected')
     if branch_id:
         events = events.filter(device__branch_id=branch_id)
@@ -120,6 +129,7 @@ def collect(start, end, branch_id):
             continue
         rows.append({
             'id': shift_id,
+            'kind': 'shift',
             'day': day,
             'day_label': short_date(day),
             'device': first.device.code,
@@ -142,7 +152,71 @@ def collect(start, end, branch_id):
             'difference': money(end_payload.get('difference')) if closed else None,
             'note': str(end_payload.get('note') or '')[:120],
         })
-    rows.sort(key=lambda r: (r['day'], r['began'] or datetime.min.replace(tzinfo=timezone.get_current_timezone())))
+    return rows
+
+
+def owner_rows(start, end, branch_id):
+    """The owner sells without a shift; each day's owner sales become one "Owner Kasir" row.
+
+    Only owner sales outside a shift count here: an older owner sale made inside a cashier's shift is
+    already part of that shift's totals. Voided sales are counted as voids, not as sales.
+    """
+    events = (PosEvent.objects.select_related('device', 'sale')
+              .filter(type='sale.created', status='done', payload__cashier__role='owner')
+              .filter(Q(occurred_at__date__range=(start, end + timedelta(days=1)))
+                      | Q(occurred_at__isnull=True, received_at__date__range=(start, end + timedelta(days=1)))))
+    if branch_id:
+        events = events.filter(device__branch_id=branch_id)
+    days = {}
+    for event in events:
+        payload = event.payload
+        if payload.get('shiftId'):
+            continue
+        at = moment(payload.get('createdAt')) or timezone.localtime(event.occurred_at or event.received_at)
+        if not start <= at.date() <= end:
+            continue
+        day = days.setdefault(at.date(), {'events': [], 'device': event.device.code})
+        day['events'].append((at, event))
+    rows = []
+    for day, info in days.items():
+        moments = [at for at, _ in info['events']]
+        paid = [(at, e) for at, e in info['events'] if not (e.sale_id and e.sale and e.sale.status == 'void')]
+        cash = qris = ZERO
+        total = ZERO
+        for _, event in paid:
+            total += money(event.payload.get('total'))
+            for payment in event.payload.get('payments') or []:
+                if payment.get('method') == 'cash':
+                    cash += money(payment.get('amount'))
+                elif payment.get('method') == 'qris':
+                    qris += money(payment.get('amount'))
+        began, ended = min(moments), max(moments)
+        rows.append({
+            'id': f'owner-{day.isoformat()}',
+            'kind': 'owner',
+            'day': day,
+            'day_label': short_date(day),
+            'device': info['device'],
+            'cashier': OWNER_NAME,
+            'began': began,
+            'ended': ended if ended > began else began + timedelta(minutes=15),
+            'opened_at': began.strftime('%H.%M'),
+            'closed_at': ended.strftime('%H.%M'),
+            'closed_by': '',
+            'closed': True,
+            'running': False,
+            'opening_cash': ZERO,
+            'sales_total': total,
+            'sales_count': len(paid),
+            'cash_sales': cash,
+            'qris_sales': qris,
+            'void_count': len(info['events']) - len(paid),
+            'expected_cash': None,
+            'counted_cash': None,
+            'difference': None,
+            'note': '',
+            'moments': sorted(at for at, _ in paid),
+        })
     return rows
 
 
@@ -165,14 +239,28 @@ def timeline(rows, days, now):
     """One lane per day with each shift placed on an hour axis that fits the period's earliest and latest hour."""
     spans = {id(r): hours(r, now) for r in rows}
     known = [s for s in spans.values() if s]
+    for row in rows:
+        if row['kind'] == 'owner':
+            midnight = timezone.make_aware(datetime.combine(row['day'], time()), timezone.get_current_timezone())
+            known += [((at - midnight).total_seconds() / 3600,) * 2 for at in row['moments']]
     low = min((int(s[0]) for s in known), default=8)
     high = max((min(24, int(-(-(s[1] if s[1] is not None else s[0] + 1) // 1))) for s in known), default=22)
     low, high = max(0, min(low, 8)), min(24, max(high, low + 6))
     width = high - low
     lanes = []
     for day in days:
-        bars = []
+        bars, owner = [], None
         for row in (r for r in rows if r['day'] == day):
+            if row['kind'] == 'owner':
+                # the owner has no shift span: one mark per sale, under the cashier shifts
+                midnight = timezone.make_aware(datetime.combine(day, time()), timezone.get_current_timezone())
+                marks = []
+                for at in row['moments']:
+                    hour = (at - midnight).total_seconds() / 3600
+                    if low <= hour <= high:
+                        marks.append({'left': pct((hour - low) / width * 100), 'time': at.strftime('%H.%M')})
+                owner = {'row': row, 'marks': marks}
+                continue
             span = spans[id(row)]
             if not span:
                 continue
@@ -187,14 +275,14 @@ def timeline(rows, days, now):
                 'open_end': open_end,
                 'length': f'{max(0, finish - begin):.1f}'.replace('.', ',') if not open_end else '',
             })
-        lanes.append({'day': day, 'label': short_date(day), 'weekend': day.weekday() >= 5, 'bars': bars})
+        lanes.append({'day': day, 'label': short_date(day), 'weekend': day.weekday() >= 5, 'bars': bars, 'owner': owner})
     ticks = [{'hour': h, 'left': pct((h - low) / width * 100), 'major': h % 2 == 0} for h in range(low, high + 1)]
     return {'lanes': lanes, 'ticks': ticks}
 
 
 def difference_chart(rows):
     """Closed shifts in order, with bars that grow up for extra cash and down for missing cash."""
-    closed = [r for r in rows if r['closed']]
+    closed = [r for r in rows if r['closed'] and r['difference'] is not None]
     peak = max((abs(r['difference']) for r in closed), default=ZERO)
     bars = []
     for row in closed:
@@ -248,21 +336,25 @@ def per_cashier(rows, colors):
     for row in rows:
         p = people.setdefault(row['cashier'], {
             'name': row['cashier'], 'color': colors[row['cashier']], 'shifts': 0, 'closed': 0, 'pas': 0,
-            'sales': ZERO, 'count': 0, 'short': ZERO, 'over': ZERO, 'hours': 0.0,
+            'sales': ZERO, 'count': 0, 'short': ZERO, 'over': ZERO, 'hours': 0.0, 'counted': 0, 'cash': ZERO,
+            'owner': row['kind'] == 'owner',
         })
         p['shifts'] += 1
         if row['closed']:
             p['closed'] += 1
             p['sales'] += row['sales_total']
             p['count'] += row['sales_count']
-            p['pas'] += row['difference'] == 0
-            p['short'] += min(row['difference'], ZERO)
-            p['over'] += max(row['difference'], ZERO)
-            if row['began'] and row['ended']:
-                p['hours'] += (row['ended'] - row['began']).total_seconds() / 3600
+            p['cash'] += row['cash_sales']
+            if row['difference'] is not None:
+                p['counted'] += 1
+                p['pas'] += row['difference'] == 0
+                p['short'] += min(row['difference'], ZERO)
+                p['over'] += max(row['difference'], ZERO)
+                if row['began'] and row['ended']:
+                    p['hours'] += (row['ended'] - row['began']).total_seconds() / 3600
     result = sorted(people.values(), key=lambda p: (-p['sales'], p['name']))
     for p in result:
-        p['accuracy'] = round(p['pas'] / p['closed'] * 100) if p['closed'] else None
+        p['accuracy'] = round(p['pas'] / p['counted'] * 100) if p['counted'] else None
         p['ring'] = pct(p['accuracy'] or 0)
         p['average'] = (p['sales'] / p['closed']).quantize(Decimal(1)) if p['closed'] else ZERO
         p['hours_label'] = f'{p["hours"]:.0f}'
@@ -272,20 +364,23 @@ def per_cashier(rows, colors):
 
 def summarize(rows):
     closed = [r for r in rows if r['closed']]
-    pas = sum(1 for r in closed if r['difference'] == 0)
-    worked = [(r['ended'] - r['began']).total_seconds() / 3600 for r in closed if r['began'] and r['ended']]
+    counted = [r for r in closed if r['difference'] is not None]
+    pas = sum(1 for r in counted if r['difference'] == 0)
+    worked = [(r['ended'] - r['began']).total_seconds() / 3600 for r in counted if r['began'] and r['ended']]
     return {
         'shifts': len(rows), 'closed': len(closed), 'running': sum(1 for r in rows if r['running']),
         'unclosed': sum(1 for r in rows if not r['closed'] and not r['running']),
         'sales': sum((r['sales_total'] for r in closed), ZERO),
         'count': sum(r['sales_count'] for r in closed),
         'voids': sum(r['void_count'] for r in closed),
-        'difference': sum((r['difference'] for r in closed), ZERO),
-        'short': sum((r['difference'] for r in closed if r['difference'] < 0), ZERO),
-        'over': sum((r['difference'] for r in closed if r['difference'] > 0), ZERO),
+        'difference': sum((r['difference'] for r in counted), ZERO),
+        'short': sum((r['difference'] for r in counted if r['difference'] < 0), ZERO),
+        'over': sum((r['difference'] for r in counted if r['difference'] > 0), ZERO),
         'pas': pas,
-        'accuracy': round(pas / len(closed) * 100) if closed else None,
-        'ring': pct(pas / len(closed) * 100 if closed else 0),
+        'counted': len(counted),
+        'accuracy': round(pas / len(counted) * 100) if counted else None,
+        'ring': pct(pas / len(counted) * 100 if counted else 0),
+        'owner_days': sum(1 for r in rows if r['kind'] == 'owner'),
         'average_hours': f'{sum(worked) / len(worked):.1f}'.replace('.', ',') if worked else None,
     }
 
@@ -296,8 +391,11 @@ def shift_history(request):
     start, end, key, label = pick_period(request.GET, today)
     branch = getattr(request, 'branch', None)
     rows = collect(start, end, branch.pk if branch else None)
-    names = sorted({r['cashier'] for r in rows})
+    names = sorted({r['cashier'] for r in rows if r['kind'] == 'shift'})
     colors = {name: COLORS[i % len(COLORS)] for i, name in enumerate(names)}
+    if any(r['kind'] == 'owner' for r in rows):
+        names.append(OWNER_NAME)
+        colors[OWNER_NAME] = OWNER_COLOR
     cashier = request.GET.get('cashier', '')
     if cashier in colors:
         rows = [r for r in rows if r['cashier'] == cashier]

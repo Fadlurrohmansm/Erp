@@ -203,3 +203,11 @@
   .sh-filter .sh-range input{flex:1 1 0;min-width:0;font-size:16px!important;padding:0 2px!important}
   .sh-range{gap:4px;padding-right:4px}
 }
+
+/* Owner Kasir: owner sales outside any shift, no drawer count; one mark per sale under the shifts */
+.sh-lane.has-owner .sh-lane-track{height:40px}
+.sh-lane.has-owner .sh-bar{bottom:13px}
+.sh-owner-marks{position:absolute;left:0;right:0;bottom:3px;height:8px;display:block}
+.sh-owner-marks i{position:absolute;top:0;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1.5px #fff}
+.sh-owner-marks:hover i,.sh-owner-marks:focus-visible i{transform:scale(1.25)}
+.sh-key--owner{border-radius:50%!important;background:#4b5563!important}

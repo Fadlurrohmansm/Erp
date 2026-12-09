@@ -3,11 +3,17 @@
   <div class="sh-item-head">
     <div class="sh-item-who">
       <span class="sh-avatar" aria-hidden="true">{{ s.cashier|first|upper }}</span>
-      <div><strong>{{ s.cashier }}</strong><small>{{ s.day_label }} · {{ s.opened_at|default:"–" }}–{% if s.closed %}{{ s.closed_at|default:"–" }}{% elif s.running %}sekarang{% else %}?{% endif %} · POS {{ s.device }}{% if s.closed_by and s.closed_by != s.cashier %} · ditutup {{ s.closed_by }}{% endif %}</small></div>
+      <div><strong>{{ s.cashier }}</strong><small>{{ s.day_label }} · {% if s.kind == 'owner' %}transaksi {% endif %}{{ s.opened_at|default:"–" }}–{% if s.closed %}{{ s.closed_at|default:"–" }}{% elif s.running %}sekarang{% else %}?{% endif %} · POS {{ s.device }}{% if s.closed_by and s.closed_by != s.cashier %} · ditutup {{ s.closed_by }}{% endif %}</small></div>
     </div>
-    {% if s.running %}<span class="sh-tag sh-tag--live"><i></i>Berjalan</span>{% elif not s.closed %}<span class="sh-tag sh-tag--bad">Tidak ditutup</span>{% elif s.difference == 0 %}<span class="sh-tag sh-tag--ok">Kas pas</span>{% elif s.difference > 0 %}<span class="sh-tag sh-tag--warn">Lebih {{ s.difference|rupiah }}</span>{% else %}<span class="sh-tag sh-tag--bad">Kurang {{ s.difference|rupiah }}</span>{% endif %}
+    {% if s.kind == 'owner' %}<span class="sh-tag">Tanpa hitung kas</span>{% elif s.running %}<span class="sh-tag sh-tag--live"><i></i>Berjalan</span>{% elif not s.closed %}<span class="sh-tag sh-tag--bad">Tidak ditutup</span>{% elif s.difference == 0 %}<span class="sh-tag sh-tag--ok">Kas pas</span>{% elif s.difference > 0 %}<span class="sh-tag sh-tag--warn">Lebih {{ s.difference|rupiah }}</span>{% else %}<span class="sh-tag sh-tag--bad">Kurang {{ s.difference|rupiah }}</span>{% endif %}
   </div>
-  {% if s.closed %}
+  {% if s.kind == 'owner' %}
+  <dl class="sh-item-figures">
+    <div><dt>Penjualan</dt><dd>{{ s.sales_total|rupiah }}<small>{{ s.sales_count }} transaksi{% if s.void_count %} · {{ s.void_count }} batal{% endif %}</small></dd></div>
+    <div><dt>Tunai · QRIS</dt><dd>{{ s.cash_sales|rupiah }}<small>QRIS {{ s.qris_sales|rupiah }}</small></dd></div>
+    <div><dt>Kas</dt><dd>Dipegang owner<small>Tidak masuk laci kasir</small></dd></div>
+  </dl>
+  {% elif s.closed %}
   <dl class="sh-item-figures">
     <div><dt>Penjualan</dt><dd>{{ s.sales_total|rupiah }}<small>{{ s.sales_count }} transaksi{% if s.void_count %} · {{ s.void_count }} batal{% endif %}</small></dd></div>
     <div><dt>Tunai · QRIS</dt><dd>{{ s.cash_sales|rupiah }}<small>QRIS {{ s.qris_sales|rupiah }}</small></dd></div>
