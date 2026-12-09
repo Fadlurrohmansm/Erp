@@ -137,6 +137,25 @@ class DailyReportTests(PosApiBase):
         self.assertEqual(other.context['payout']['cash_out'], 0)
         self.assertNotContains(other, 'Masih berjalan')
 
+    def test_cash_left_counts_the_drawer_float_once(self):
+        # the 8 Dec case: float 17.000, cashier cash 171.000, tea 24.000 out, owner cash 10.000 after closing
+        day = self.when[:10]
+        self.post_event('shift.opened', {'id': 'S1', 'openedAt': f'{day}T12:42:00+07:00', 'openingCash': 17000,
+                                         'cashier': {'id': 'u1', 'name': 'Rahman'}})
+        self.post_event('shift.closed', {'id': 'S1', 'closedAt': f'{day}T22:17:00+07:00', 'openingCash': 17000,
+                                         'cashSales': 171000, 'expectedCash': 164000, 'countedCash': 164000,
+                                         'difference': 0, 'closedBy': {'id': 'u1', 'name': 'Rahman'}})
+        self.outlet_sale(181000, 'cash')
+        self.post_event('cash.movement', {'id': CASH_ID, 'type': 'out', 'reason': 'Bayar teh', 'amount': 24000,
+                                          'occurredAt': self.when, 'user': {'id': 'u1', 'name': 'Rahman'}})
+        self.post_event('shift.opened', {'id': 'S2', 'openedAt': f'{day}T22:40:00+07:00', 'openingCash': 164000,
+                                         'cashier': {'id': 'u2', 'name': 'Sari'}})
+        res = self.client.get(reverse('dashboard'), {'day': self.day.isoformat()})
+        payout = res.context['payout']
+        self.assertEqual(payout['opening_cash'], Decimal('17000'))
+        self.assertEqual(payout['cash_left'], Decimal('174000'))
+        self.assertContains(res, 'Modal awal laci')
+
     def test_needs_login(self):
         self.client.logout()
         self.assertEqual(self.client.get(reverse('daily_report')).status_code, 302)

@@ -138,6 +138,7 @@
       <strong class="dash-money-value">{{ payout.cash|rupiah }}</strong>
       <p class="dash-money-note">Penjualan tunai di outlet</p>
       <dl class="dash-cash-lines">
+        {% if payout.opening_cash %}<div><dt>Modal awal laci</dt><dd>+{{ payout.opening_cash|rupiah }}</dd></div>{% endif %}
         <div{% if not payout.cash_in %} class="is-zero"{% endif %}><dt>Kas masuk lain</dt><dd>+{{ payout.cash_in|rupiah }}</dd></div>
         <div{% if not payout.cash_out %} class="is-zero"{% endif %}><dt>Kas keluar</dt><dd>−{{ payout.cash_out|rupiah }}</dd></div>
         <div class="is-total"><dt>Sisa tunai di laci</dt><dd>{{ payout.cash_left|rupiah }}</dd></div>

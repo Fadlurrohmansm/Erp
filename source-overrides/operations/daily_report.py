@@ -223,8 +223,12 @@ def payout(day, branch_id):
     day_shifts = shifts(day, branch_id)
     closed = [s for s in day_shifts if s['closed']]
     total = result['total']
+    # the drawer starts the day with the first shift's float; a later shift takes over the same drawer,
+    # so its opening cash is money already counted here and is not added again
+    opening = day_shifts[0]['opening_cash'] if day_shifts else ZERO
     result.update(
-        cash_in=cash_in, cash_out=cash_out, cash_left=result['cash'] + cash_in - cash_out, has_moves=bool(moves),
+        opening_cash=opening, cash_in=cash_in, cash_out=cash_out,
+        cash_left=opening + result['cash'] + cash_in - cash_out, has_moves=bool(moves),
         shifts_closed=len(closed), shifts_open=len(day_shifts) - len(closed),
         difference=sum((s['difference'] for s in closed), ZERO),
         cash_share=result['cash'] / total * 100 if total else ZERO,
