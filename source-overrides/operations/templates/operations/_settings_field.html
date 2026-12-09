@@ -1,0 +1,6 @@
+<div class="field st-field{% if wide %} is-wide{% endif %}{% if f.errors %} has-error{% endif %}"{% if box %} {{ box|safe }}{% endif %}>
+  <label for="{{ f.id_for_label }}">{{ label|default:f.label }}</label>
+  {% if pct %}<div class="st-suffix"><input type="number" name="{{ f.html_name }}" id="{{ f.id_for_label }}" value="{{ f.value|default_if_none:''|floatformat:'-2u' }}" min="0" max="100" step="0.01" inputmode="decimal"{% if f.field.required %} required{% endif %}><span aria-hidden="true">%</span></div>{% else %}{{ f }}{% endif %}
+  {% if help %}<span class="field-help">{{ help }}</span>{% endif %}
+  {{ f.errors }}
+</div>

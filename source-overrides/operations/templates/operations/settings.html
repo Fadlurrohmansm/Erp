@@ -1,1 +1,164 @@
-{% extends 'core/base.html' %}{% block title %}Pengaturan{% endblock %}{% block breadcrumb %}Pengaturan usaha{% endblock %}{% block content %}<div class="page-heading"><div><p class="eyebrow">{{ selected_branch.name|default:business.name }}</p><h1>Pengaturan usaha</h1><p class="subtext">Identitas usaha F&B, aturan POS, biaya platform, dan salinan data.</p></div></div><section class="panel form-panel"><form method="post">{% csrf_token %}{% if selected_branch %}<input type="hidden" name="_branch_id" value="{{ selected_branch.pk }}">{% endif %}<div class="form-heading"><h2>Identitas usaha</h2><p>Tampil pada halaman masuk, workspace, struk dan slip gaji. Satu database mewakili satu usaha dengan beberapa cabang. Untuk usaha berbeda milik orang lain, gunakan database terpisah. Aturan POS baru berlaku pada impor baru; riwayat tersimpan dipertahankan.</p></div><div class="form-grid">{% include 'core/fields.html' %}</div><div class="form-heading"><h2>Kanal & potongan platform</h2><p>Isi persentase sesuai kontrak merchant kamu. Voucher dipotong terlebih dahulu, komisi dihitung dari sisanya. Tarif berikut hanya nilai awal dan dapat diubah.</p></div>{{ channels.management_form }}{{ channels.non_form_errors }}{% for channel in channels %}<div class="panel" style="background:#fcfafc">{% for hidden in channel.hidden_fields %}{{ hidden }}{% endfor %}{{ channel.non_field_errors }}<div class="form-grid">{% for field in channel.visible_fields %}<div class="field">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}</div></div>{% endfor %}<div class="form-actions"><button class="btn">Simpan pengaturan</button></div></form></section>{% if user.is_superuser %}<section class="panel form-panel" id="perangkat-pos"><div class="form-heading"><h2>Perangkat POS</h2><p>HP kasir Sayank POS mengirim penjualan, pembatalan dan kas ke cabang ini. Buat satu token per HP, lalu tempel di POS: Menu, Sinkron ERP. Token hanya tampil sekali.</p><p>Mulai dan tutup shift, setiap transaksi, dan pembatalan beserta alasannya dikirim ke HP owner sebagai notifikasi. Aktifkan sekali di tiap HP owner.</p><p>{% if pos_app_url %}<a class="btn secondary" href="{{ pos_app_url }}" target="_blank" rel="noopener">Buka Sayank POS</a> {% endif %}<a class="btn secondary" href="{% url 'attendance_notifications' %}">Notifikasi HP</a></p></div>{% if pos_new_token %}<div class="panel" style="background:#fdf3dc"><p><strong>Token {{ pos_new_token.code }}</strong> (salin sekarang, tidak bisa dilihat lagi):</p><p><code style="word-break:break-all;font-size:1rem">{{ pos_new_token.token }}</code></p><p class="subtext">Alamat ERP untuk POS: <code>{{ request.scheme }}://{{ request.get_host }}</code></p></div>{% endif %}{% if pos_devices %}<div class="table-wrap"><table><thead><tr><th>Kode</th><th>Nama</th><th>Token</th><th>Terakhir aktif</th><th>Status</th><th>Aksi</th></tr></thead><tbody>{% for d in pos_devices %}<tr><td><strong>{{ d.code }}</strong></td><td>{{ d.name|default:'-' }}</td><td>…{{ d.token_hint }}</td><td>{{ d.last_seen_at|date:'d M Y H:i'|default:'Belum pernah' }}</td><td><span class="pill {% if not d.active %}bad{% endif %}">{% if d.active %}Aktif{% else %}Nonaktif{% endif %}</span></td><td><form method="post" action="{% url 'pos_device_toggle' d.pk %}" style="display:inline">{% csrf_token %}{% if selected_branch %}<input type="hidden" name="_branch_id" value="{{ selected_branch.pk }}">{% endif %}<button class="btn secondary">{% if d.active %}Nonaktifkan{% else %}Aktifkan{% endif %}</button></form></td></tr>{% endfor %}</tbody></table></div>{% endif %}<form method="post" action="{% url 'pos_device_create' %}">{% csrf_token %}{% if selected_branch %}<input type="hidden" name="_branch_id" value="{{ selected_branch.pk }}">{% endif %}<div class="form-grid"><div class="field"><label for="pos-code">Kode perangkat</label><input id="pos-code" name="code" maxlength="12" placeholder="SS1" required></div><div class="field"><label for="pos-name">Nama (opsional)</label><input id="pos-name" name="name" maxlength="60" placeholder="HP kasir gerobak"></div></div><div class="form-actions"><button class="btn">Buat token perangkat</button></div><p class="subtext">Membuat token untuk kode yang sudah ada akan mengganti token lamanya.</p></form>{% if pos_rejected %}<div class="form-heading"><h2>Event POS yang ditolak</h2><p>Perbaiki datanya (misalnya tambah menu atau alias POS), lalu tekan Kirim ulang di HP kasir.</p></div><div class="table-wrap"><table><thead><tr><th>Waktu</th><th>Perangkat</th><th>Jenis</th><th>Alasan</th></tr></thead><tbody>{% for e in pos_rejected %}<tr><td>{{ e.updated_at|date:'d M H:i' }}</td><td>{{ e.device.code }}</td><td>{{ e.type }}</td><td>{{ e.message }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}</section>{% endif %}{% if user.is_superuser %}<section class="panel form-panel"><div class="form-heading"><h2>Cadangan database</h2><p>Unduh database SQLite lengkap, termasuk akun dan transaksi. Simpan di tempat pribadi. Untuk pemulihan, hentikan server lalu ganti db.sqlite3 dengan file cadangan.</p></div><form method="post" action="{% url 'backup_download' %}">{% csrf_token %}{% if selected_branch %}<input type="hidden" name="_branch_id" value="{{ selected_branch.pk }}">{% endif %}<button class="btn secondary">Unduh backup database</button></form></section>{% endif %}{% endblock %}
+{% extends 'core/base.html' %}
+{% load static i18n %}
+{% block title %}Pengaturan{% endblock %}
+{% block breadcrumb %}Pengaturan usaha{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'operations/business-settings.css' %}?v=1">{% endblock %}
+{% block content %}{% language 'id' %}
+<div class="st-page">
+  <header class="st-head">
+    <p class="st-meta">{{ selected_branch.name|default:business.name }}</p>
+    <h1>Pengaturan usaha</h1>
+  </header>
+
+  <nav class="st-nav" aria-label="Bagian pengaturan">
+    <a href="#identitas">Identitas</a>
+    <a href="#impor-pos">Impor POS</a>
+    <a href="#kanal">Kanal</a>
+    {% if user.is_superuser %}<a href="#perangkat-pos">Perangkat POS</a><a href="#cadangan">Cadangan</a>{% endif %}
+  </nav>
+
+  <form method="post" class="st-form">
+    {% csrf_token %}{% if selected_branch %}<input type="hidden" name="_branch_id" value="{{ selected_branch.pk }}">{% endif %}
+    {{ form.non_field_errors }}
+
+    <section class="st-card st-identity" id="identitas" aria-labelledby="st-id-title">
+      <div class="st-card-head">
+        <h2 id="st-id-title">Identitas usaha</h2>
+        <p>Tampil di halaman masuk, struk dan slip gaji</p>
+      </div>
+      <div class="st-identity-body">
+        <div class="st-preview" aria-hidden="true" data-st-preview>
+          <span class="st-preview-mark" data-st-initial>{{ form.name.value|default:'U'|first|upper }}</span>
+          <strong data-st-name>{{ form.name.value|default:'Nama usaha' }}</strong>
+          <span data-st-tagline>{{ form.tagline.value|default:'' }}</span>
+          <small data-st-contact>{{ form.address.value|default:'' }}{% if form.address.value and form.phone.value %} · {% endif %}{{ form.phone.value|default:'' }}</small>
+        </div>
+        <div class="st-grid">
+          {% include 'operations/_settings_field.html' with f=form.name label='Nama usaha' %}
+          {% include 'operations/_settings_field.html' with f=form.tagline label='Tagline' %}
+          {% include 'operations/_settings_field.html' with f=form.address label='Alamat' wide=True %}
+          {% include 'operations/_settings_field.html' with f=form.phone label='Telepon' %}
+        </div>
+      </div>
+    </section>
+
+    <section class="st-card" id="impor-pos" aria-labelledby="st-pos-title">
+      <div class="st-card-head">
+        <h2 id="st-pos-title">Impor POS</h2>
+        <p>Aturan baru berlaku untuk impor berikutnya, riwayat yang tersimpan tidak berubah</p>
+      </div>
+      <div class="st-grid">
+        {% include 'operations/_settings_field.html' with f=form.import_hpp_rate label='Estimasi HPP impor' pct=True help='Biaya bahan dan kemasan terhadap omzet bruto. 40 berarti 40%. Kosongkan untuk HPP manual' %}
+        {% include 'operations/_settings_field.html' with f=form.pos_noncash_method label='Arti Non Tunai di ekspor POS' %}
+        {% include 'operations/_settings_field.html' with f=form.pos_count_mode label='Cara hitung porsi' %}
+        {% include 'operations/_settings_field.html' with f=form.pos_main_keywords label='Kata kunci produk utama' help='Pisahkan dengan koma, misalnya nasi, ayam, kopi. Nama lain dihitung tambahan' box='data-st-keywords' %}
+      </div>
+    </section>
+
+    <section class="st-card" id="kanal" aria-labelledby="st-ch-title">
+      <div class="st-card-head">
+        <h2 id="st-ch-title">Kanal & potongan platform</h2>
+        <p>Isi sesuai kontrak merchant. Voucher dipotong dulu, komisi dihitung dari sisanya</p>
+      </div>
+      {{ channels.management_form }}{{ channels.non_form_errors }}
+      <ul class="st-channels">
+        {% for channel in channels %}
+        <li class="st-channel" data-st-channel>
+          {% for hidden in channel.hidden_fields %}{{ hidden }}{% endfor %}{{ channel.non_field_errors }}
+          {% include 'operations/_settings_field.html' with f=channel.name label='Nama kanal' %}
+          {% include 'operations/_settings_field.html' with f=channel.voucher_rate label='Voucher' pct=True %}
+          {% include 'operations/_settings_field.html' with f=channel.commission_rate label='Komisi' pct=True %}
+          <p class="st-net" data-st-net aria-live="polite"></p>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    <div class="st-save">
+      <button class="st-btn is-primary" type="submit">Simpan pengaturan</button>
+    </div>
+  </form>
+
+  {% if user.is_superuser %}
+  <section class="st-card" id="perangkat-pos" aria-labelledby="st-dev-title">
+    <div class="st-card-head st-card-head--row">
+      <div>
+        <h2 id="st-dev-title">Perangkat POS</h2>
+        <p>Satu token untuk tiap HP kasir. Tempel di Sayank POS lewat Menu, Sinkron ERP</p>
+      </div>
+      <div class="st-links">
+        {% if pos_app_url %}<a class="st-btn" href="{{ pos_app_url }}" target="_blank" rel="noopener">Buka Sayank POS</a>{% endif %}
+        <a class="st-btn" href="{% url 'attendance_notifications' %}">Notifikasi HP</a>
+      </div>
+    </div>
+
+    {% if pos_new_token %}
+    <div class="st-token" role="status">
+      <p><strong>Token {{ pos_new_token.code }}</strong> hanya tampil sekali, salin sekarang</p>
+      <div class="st-copy"><code data-st-copy-src>{{ pos_new_token.token }}</code><button type="button" class="st-btn" data-st-copy>Salin</button></div>
+      <p class="st-meta">Alamat ERP untuk POS</p>
+      <div class="st-copy"><code data-st-copy-src>{{ request.scheme }}://{{ request.get_host }}</code><button type="button" class="st-btn" data-st-copy>Salin</button></div>
+    </div>
+    {% endif %}
+
+    {% if pos_devices %}
+    <ul class="st-devices">
+      {% for d in pos_devices %}
+      <li class="st-device{% if not d.active %} is-off{% endif %}">
+        <span class="st-device-mark" aria-hidden="true">{{ d.code|slice:':3' }}</span>
+        <div class="st-device-text">
+          <strong>{{ d.code }}{% if d.name %} · {{ d.name }}{% endif %}</strong>
+          <span>Token …{{ d.token_hint }} · {% if d.last_seen_at %}aktif {{ d.last_seen_at|date:'j M H.i' }}{% else %}belum pernah sinkron{% endif %}</span>
+        </div>
+        <span class="st-pill{% if not d.active %} is-off{% endif %}">{% if d.active %}Aktif{% else %}Nonaktif{% endif %}</span>
+        <form method="post" action="{% url 'pos_device_toggle' d.pk %}">
+          {% csrf_token %}{% if selected_branch %}<input type="hidden" name="_branch_id" value="{{ selected_branch.pk }}">{% endif %}
+          <button class="st-btn is-quiet">{% if d.active %}Nonaktifkan{% else %}Aktifkan{% endif %}</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+
+    <form method="post" action="{% url 'pos_device_create' %}" class="st-new-device">
+      {% csrf_token %}{% if selected_branch %}<input type="hidden" name="_branch_id" value="{{ selected_branch.pk }}">{% endif %}
+      <div class="field"><label for="pos-code">Kode perangkat</label><input id="pos-code" name="code" maxlength="12" placeholder="SS1" autocapitalize="characters" required></div>
+      <div class="field"><label for="pos-name">Nama, opsional</label><input id="pos-name" name="name" maxlength="60" placeholder="HP kasir gerobak"></div>
+      <button class="st-btn is-dark">Buat token</button>
+      <p class="st-meta st-new-note">Kode yang sudah ada akan mendapat token baru, token lamanya berhenti bekerja</p>
+    </form>
+
+    <details class="st-more">
+      <summary>Notifikasi ke HP owner<svg class="icon" aria-hidden="true"><use href="#i-chev"/></svg></summary>
+      <p>Mulai dan tutup shift, setiap transaksi, dan pembatalan beserta alasannya dikirim ke HP owner. Aktifkan sekali di tiap HP owner lewat Notifikasi HP.</p>
+    </details>
+
+    {% if pos_rejected %}
+    <div class="st-rejected">
+      <h3>Event POS yang ditolak</h3>
+      <p class="st-meta">Perbaiki datanya, misalnya tambah menu atau alias POS, lalu tekan Kirim ulang di HP kasir</p>
+      <ul>
+        {% for e in pos_rejected %}<li><span>{{ e.device.code }} · {{ e.type }} · {{ e.updated_at|date:'j M H.i' }}</span><strong>{{ e.message }}</strong></li>{% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="st-card st-backup" id="cadangan" aria-labelledby="st-bak-title">
+    <div class="st-card-head">
+      <h2 id="st-bak-title">Cadangan database</h2>
+      <p>Satu file berisi semua akun dan transaksi. Simpan di tempat pribadi</p>
+    </div>
+    <form method="post" action="{% url 'backup_download' %}">
+      {% csrf_token %}{% if selected_branch %}<input type="hidden" name="_branch_id" value="{{ selected_branch.pk }}">{% endif %}
+      <button class="st-btn">Unduh backup database</button>
+    </form>
+    <details class="st-more">
+      <summary>Cara memulihkan<svg class="icon" aria-hidden="true"><use href="#i-chev"/></svg></summary>
+      <p>Hentikan server, lalu ganti db.sqlite3 dengan file cadangan. Satu database untuk satu usaha dengan beberapa cabang; usaha milik orang lain memakai database terpisah.</p>
+    </details>
+  </section>
+  {% endif %}
+</div>
+{% endlanguage %}{% endblock %}
+{% block scripts %}<script src="{% static 'operations/business-settings.js' %}?v=1" defer></script>{% endblock %}
