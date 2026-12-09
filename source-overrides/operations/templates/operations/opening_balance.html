@@ -40,7 +40,7 @@
 (() => {
   const ids = ['cash', 'bank', 'equipment', 'other_assets', 'debts'];
   const out = document.getElementById('bs-capital');
-  const read = id => Number(document.getElementById('id_' + id)?.value || 0);
+  const read = id => window.erpMoney ? erpMoney.parse(document.getElementById('id_' + id)?.value) : 0;
   const show = () => {
     const total = read('cash') + read('bank') + read('equipment') + read('other_assets') - read('debts');
     out.textContent = (total < 0 ? '-Rp' : 'Rp') + Math.abs(Math.round(total)).toLocaleString('id-ID');

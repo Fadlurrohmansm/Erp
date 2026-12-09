@@ -1,5 +1,4 @@
-// Pengaturan usaha: live identity preview, keyword field only for keyword mode,
-// what a platform pays out per Rp100.000, and copy buttons for a new POS token.
+// Pengaturan usaha: live identity preview, what a platform pays out per Rp100.000, and copy buttons for a new POS token.
 (() => {
   const form = document.querySelector('.st-form');
   if (!form) return;
@@ -18,15 +17,6 @@
       [address && address.value.trim(), phone && phone.value.trim()].filter(Boolean).join(' · ');
   };
   [name, tagline, address, phone].forEach((el) => el && el.addEventListener('input', paint));
-
-  const mode = field('pos_count_mode');
-  const keywords = form.querySelector('[data-st-keywords]');
-  const toggle = () => {
-    if (!mode || !keywords) return;
-    keywords.hidden = mode.value !== 'keyword' && !keywords.classList.contains('has-error');
-  };
-  if (mode) mode.addEventListener('change', toggle);
-  toggle();
 
   form.querySelectorAll('[data-st-channel]').forEach((row) => {
     const voucher = row.querySelector('[name$="-voucher_rate"]');

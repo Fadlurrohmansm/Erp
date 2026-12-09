@@ -74,6 +74,11 @@ class SalesTargetForm(forms.Form):
     monthly_target = forms.DecimalField(label='Target bulanan', min_value=0, max_digits=16, decimal_places=2, required=False,
                                         help_text='Kosongkan untuk memakai target harian × jumlah hari di bulan itu.')
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from core.money import use_money_inputs
+        use_money_inputs(self)
+
     def clean_month(self):
         try:
             year, month = (int(x) for x in self.cleaned_data['month'].split('-'))

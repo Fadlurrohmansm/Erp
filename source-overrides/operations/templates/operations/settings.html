@@ -2,7 +2,7 @@
 {% load static i18n %}
 {% block title %}Pengaturan{% endblock %}
 {% block breadcrumb %}Pengaturan usaha{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'operations/business-settings.css' %}?v=1">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'operations/business-settings.css' %}?v=2">{% endblock %}
 {% block content %}{% language 'id' %}
 <div class="st-page">
   <header class="st-head">
@@ -12,7 +12,6 @@
 
   <nav class="st-nav" aria-label="Bagian pengaturan">
     <a href="#identitas">Identitas</a>
-    <a href="#impor-pos">Impor POS</a>
     <a href="#kanal">Kanal</a>
     {% if user.is_superuser %}<a href="#perangkat-pos">Perangkat POS</a><a href="#cadangan">Cadangan</a>{% endif %}
   </nav>
@@ -39,19 +38,6 @@
           {% include 'operations/_settings_field.html' with f=form.address label='Alamat' wide=True %}
           {% include 'operations/_settings_field.html' with f=form.phone label='Telepon' %}
         </div>
-      </div>
-    </section>
-
-    <section class="st-card" id="impor-pos" aria-labelledby="st-pos-title">
-      <div class="st-card-head">
-        <h2 id="st-pos-title">Impor POS</h2>
-        <p>Aturan baru berlaku untuk impor berikutnya, riwayat yang tersimpan tidak berubah</p>
-      </div>
-      <div class="st-grid">
-        {% include 'operations/_settings_field.html' with f=form.import_hpp_rate label='Estimasi HPP impor' pct=True help='Biaya bahan dan kemasan terhadap omzet bruto. 40 berarti 40%. Kosongkan untuk HPP manual' %}
-        {% include 'operations/_settings_field.html' with f=form.pos_noncash_method label='Arti Non Tunai di ekspor POS' %}
-        {% include 'operations/_settings_field.html' with f=form.pos_count_mode label='Cara hitung porsi' %}
-        {% include 'operations/_settings_field.html' with f=form.pos_main_keywords label='Kata kunci produk utama' help='Pisahkan dengan koma, misalnya nasi, ayam, kopi. Nama lain dihitung tambahan' box='data-st-keywords' %}
       </div>
     </section>
 
@@ -161,4 +147,4 @@
   {% endif %}
 </div>
 {% endlanguage %}{% endblock %}
-{% block scripts %}<script src="{% static 'operations/business-settings.js' %}?v=1" defer></script>{% endblock %}
+{% block scripts %}<script src="{% static 'operations/business-settings.js' %}?v=2" defer></script>{% endblock %}

@@ -16,7 +16,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 from core.models import Employee, Attendance, Payroll
 from .models import Ingredient, Product, Sale, Expense, StockMovement, BusinessSettings, Channel, SaleItem
-from .forms import IngredientForm, ProductForm, RecipeFormSet, PurchaseForm, CountForm, SaleForm, SaleFormSet, ExpenseForm, BusinessForm, ChannelFormSet, ReasonForm
+from .forms import IngredientForm, ProductForm, RecipeFormSet, PurchaseForm, CountForm, SaleForm, SaleFormSet, ExpenseForm, BusinessIdentityForm, ChannelFormSet, ReasonForm
 from .services import receive_stock, count_stock, post_sale, void_sale, post_daily_recap
 from .forms import DailyRecapForm
 from .reporting import period, summary, delivery_daily, recorded_portions
@@ -372,7 +372,7 @@ def reports(request):
 @login_required
 def business_settings(request):
     instance=BusinessSettings.objects.filter(pk=1).first() or BusinessSettings(pk=1)
-    form=BusinessForm(request.POST or None,instance=instance)
+    form=BusinessIdentityForm(request.POST or None,instance=instance)
     channels=ChannelFormSet(request.POST or None,queryset=Channel.objects.all(),prefix='channels')
     if request.method=='POST' and form.is_valid() and channels.is_valid():
         with transaction.atomic():form.save();channels.save()

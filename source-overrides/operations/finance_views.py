@@ -13,11 +13,17 @@ from django.views.decorators.http import require_POST
 from .balance_sheet import cash_flow, opening, position
 from .models import FinanceEntry, OpeningBalance
 
+from core.money import use_money_inputs
+
 ZERO = Decimal('0')
 DATE = forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d')
 
 
 class OpeningBalanceForm(forms.ModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        use_money_inputs(self)
+
     class Meta:
         model = OpeningBalance
         fields = ['start_date', 'cash', 'bank', 'equipment', 'other_assets', 'debts', 'expenses_from', 'salaries_from']
@@ -39,6 +45,7 @@ class FinanceEntryForm(forms.ModelForm):
     def __init__(self, *args, opening=None, **kwargs):
         self.opening = opening
         super().__init__(*args, **kwargs)
+        use_money_inputs(self)
         self.fields['amount'].help_text = 'Untuk Sesuaikan saldo: isi saldo sebenarnya hasil hitung kas / mutasi bank.'
 
     def clean(self):

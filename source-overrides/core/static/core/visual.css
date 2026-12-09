@@ -700,3 +700,8 @@ select:not([multiple]):not([size]) optgroup legend,select:not([multiple]):not([s
   .dash-cash .dash-cash-split{margin-top:4px}
   .dash-bank-list li{min-height:52px}
 }
+
+/* Rupiah inputs (core/money.py): "Rp" inside the box, the amount grouped 100.000 */
+.money-input{position:relative;display:block;min-width:0}
+.money-input>.money-input-rp{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:14px;font-weight:500;color:var(--c-text-3);pointer-events:none;line-height:1}
+.money-input>input{width:100%;padding-left:42px !important;font-variant-numeric:tabular-nums}

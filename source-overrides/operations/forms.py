@@ -152,6 +152,13 @@ class BusinessForm(ScopedModelForm):
             self.add_error('pos_main_keywords','Isi minimal satu kata kunci atau pilih mode jenis item menu.')
         return data
 
+class BusinessIdentityForm(ScopedModelForm):
+    """What Pengaturan usaha edits: the name, tagline and contact shown on sign-in, receipts and slips.
+    The POS import rules keep their stored values; they are no longer changed from this page."""
+    class Meta:
+        model = BusinessSettings
+        fields = ['name', 'tagline', 'address', 'phone']
+
 ChannelFormSet = forms.modelformset_factory(Channel, form=ScopedModelForm, fields=['name', 'voucher_rate', 'commission_rate'], extra=0)
 
 class ReasonForm(ScopedForm):
@@ -240,8 +247,10 @@ class ImportCostsForm(ScopedForm):
         if self.rate is not None:
             self.fields['auto_hpp'] = forms.BooleanField(label=f'Hitung estimasi HPP otomatis: {self.rate}% dari omzet bruto', initial=True, required=False)
         for i, row in enumerate(rows):
-            self.fields[f'cost_{i}'] = forms.DecimalField(label=f"HPP manual {row['date']} · {row['channel']} (Rp)", required=False, min_value=0, max_digits=14, decimal_places=2, help_text='Boleh kosong jika estimasi otomatis dicentang.' if rate is not None else 'Wajib diisi, atau atur persentase HPP impor sekali di Pengaturan usaha.')
+            self.fields[f'cost_{i}'] = forms.DecimalField(label=f"HPP manual {row['date']} · {row['channel']} (Rp)", required=False, min_value=0, max_digits=14, decimal_places=2, help_text='Boleh kosong jika estimasi otomatis dicentang.' if rate is not None else 'Wajib diisi.')
         self.fields['complete'] = forms.BooleanField(label='Saya sudah memeriksa total dan kelengkapan laporan serta memahami HPP otomatis adalah estimasi.')
+        from core.money import use_money_inputs
+        use_money_inputs(self)
 
     def clean(self):
         data = super().clean()

@@ -123,9 +123,8 @@
       const owed = Number(owedData[who.value] || 0);
       owedText.textContent = !who.value ? 'Pilih karyawan untuk melihat sisa kasbon.' : owed > 0 ? 'Sisa kasbon ' + money(owed) + '. Isi berapa yang dipotong dari gaji ini.' : 'Karyawan ini tidak punya kasbon.';
       allButton.hidden = !(owed > 0);
-      cut.max = owed > 0 ? String(owed) : '0';
     };
-    allButton.addEventListener('click', () => { cut.value = Number(owedData[who.value] || 0); cut.focus(); });
+    allButton.addEventListener('click', () => { cut.value = erpMoney.format(Number(owedData[who.value] || 0)); cut.focus(); });
     who.addEventListener('change', show);
     show();
   }
