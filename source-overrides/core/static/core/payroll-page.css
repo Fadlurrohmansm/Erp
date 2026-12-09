@@ -6,7 +6,7 @@
 
 .py-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px}
 .py-head-text{display:grid;gap:4px}
-.py-head h1{font-size:28px;font-weight:600;letter-spacing:-.02em;line-height:1.15}
+.py-head h1{font-size:28px;font-weight:500;letter-spacing:-.02em;line-height:1.15}
 .py-head p.py-lede{max-width:560px}
 .py-head-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .py-shortcuts{display:flex;flex-wrap:wrap;gap:8px}
@@ -40,7 +40,7 @@
 /* top: paid moment + due */
 .py-top{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px}
 .py-paid,.py-due{display:flex;flex-direction:column;gap:8px}
-.py-figure{display:block;margin-top:8px;font-size:clamp(32px,3.4vw,44px);font-weight:600;line-height:1.05;letter-spacing:-.025em}
+.py-figure{display:block;margin-top:4px;font-size:clamp(32px,3.4vw,44px);font-weight:500;line-height:1.05;letter-spacing:-.025em}
 .py-figure.is-second{font-size:clamp(24px,2.4vw,32px);color:var(--c-text-2)}
 .py-due.has-due .py-figure{color:var(--c-text)}
 .py-due.has-due h2::after{content:"";display:inline-block;width:8px;height:8px;margin-left:8px;border-radius:50%;background:var(--warn);vertical-align:1px}
@@ -59,14 +59,14 @@
 /* slip list */
 .py-list,.py-rows{margin:8px 0 0;padding:0;list-style:none}
 .py-slip{border-top:1px solid var(--c-line)}
-.py-slip-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px 20px;padding:14px 0 6px}
+.py-slip-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px 20px;padding:16px 0 8px}
 .py-who{display:grid;gap:2px;min-width:0}
 .py-name{font-size:15px;font-weight:500;color:var(--c-text);overflow-wrap:anywhere}
-.py-amount{display:grid;justify-items:end;gap:2px}
-.py-net{font-size:17px;font-weight:600;letter-spacing:-.01em;white-space:nowrap}
-.py-status{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--warn);white-space:nowrap}
+.py-amount{display:grid;justify-items:end;gap:4px}
+.py-net{font-size:17px;font-weight:500;letter-spacing:-.01em;white-space:nowrap}
+.py-status{display:inline-flex;align-items:center;gap:6px;min-height:24px;padding:0 10px;border-radius:999px;background:var(--warn-soft);font-size:12px;font-weight:500;color:#7a4d0b;white-space:nowrap}
 .py-status::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
-.py-slip.is-paid .py-status{color:var(--g)}
+.py-slip.is-paid .py-status{background:var(--ok-soft);color:var(--g-3)}
 .py-slip-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:228px}
 .btn.py-pay{min-height:36px;padding:0 16px;border-radius:999px;font-size:13px}
 .py-detail{padding:0 0 10px}
@@ -83,7 +83,7 @@
 .py-lines dd{font-size:14px;font-weight:500;white-space:nowrap}
 .py-lines .is-minus dd{color:var(--bad)}
 .py-lines .is-total{margin-top:2px;border-top:1px solid var(--c-line-2)}
-.py-lines .is-total :is(dt,dd){font-size:15px;font-weight:600;color:var(--c-text)}
+.py-lines .is-total :is(dt,dd){font-size:15px;font-weight:500;color:var(--c-text)}
 .py-detail-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-top:4px}
 .py-detail-actions .py-ghost{background:var(--c-card)}
 .py-detail-actions .py-ghost:hover{background:var(--c-fill-2)}
@@ -161,4 +161,34 @@
   .jb-role{padding:16px;border-radius:22px}
   .jb-actions .py-ghost{min-height:44px;font-size:14px}
   .jb-add{min-height:96px;flex-direction:row}
+}
+
+/* Revamp: the paid figure is the page's one coloured block; each slip leads with the person */
+.py-paid{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:start;gap:4px 16px;background:var(--g);color:#fff}
+.py-paid h2{grid-column:1;align-self:center;color:rgba(255,255,255,.85);font-weight:500}
+.py-paid .py-month{grid-column:2;grid-row:1}
+.py-paid :is(.py-figure,.py-meta){grid-column:1/-1}
+.py-paid .py-meta{color:rgba(255,255,255,.8)}
+.py-paid .py-link{color:#fff;text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgba(255,255,255,.5)}
+.py-paid .py-month input{background:#fff!important;border:0!important;color:var(--c-text)!important}
+.py-paid .py-month .py-ghost{background:rgba(255,255,255,.18);color:#fff}
+.py-paid .py-month .py-ghost:hover{background:rgba(255,255,255,.28)}
+.py-due h2{font-weight:500;color:var(--c-text-2)}
+.py-card h2 .py-count{font-weight:500}
+.py-person{display:flex;align-items:center;gap:12px;min-width:0}
+.py-avatar{display:grid;place-items:center;flex:0 0 40px;width:40px;height:40px;border-radius:50%;background:var(--c-fill);color:var(--c-text-2);font-size:15px;font-weight:500}
+.py-slip.is-paid .py-avatar{background:var(--ok-soft);color:var(--g-3)}
+.py-lines dt small{margin-left:4px}
+.py-ghost:focus-visible,.py-chip:focus-visible,.py-detail>summary:focus-visible,.btn.py-pay:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+.btn.py-pay:active,.btn.py-new:active{transform:scale(.97)}
+@media (max-width:720px){
+  .py-paid{grid-template-columns:minmax(0,1fr)}
+  .py-paid .py-month{grid-column:1;grid-row:auto;margin-top:8px}
+  .py-paid .py-month input{flex:1}
+  .py-top{gap:12px}
+  .py-filter{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .py-filter .py-search{grid-column:1/-1}
+  .py-slip-row{grid-template-columns:minmax(0,1fr) auto;gap:12px;padding-top:16px}
+  .py-avatar{flex-basis:36px;width:36px;height:36px}
+  .py-net{font-size:16px}
 }

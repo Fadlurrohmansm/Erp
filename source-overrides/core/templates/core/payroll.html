@@ -1,7 +1,7 @@
 {% extends 'core/base.html' %}
 {% load erp static i18n %}
 {% block title %}Payroll{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'core/payroll-page.css' %}?v=1">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'core/payroll-page.css' %}?v=2">{% endblock %}
 {% block content %}{% language 'id' %}
 <div class="py-page">
   <header class="py-head">
@@ -27,19 +27,17 @@
 
   <div class="py-top">
     <section class="py-card py-paid" aria-labelledby="py-paid-title">
-      <div class="py-card-head">
-        <h2 id="py-paid-title">Gaji dibayar · {{ paid_month_label }}</h2>
+      <h2 id="py-paid-title">Gaji dibayar · {{ paid_month_label }}</h2>
+      <strong class="py-figure">{{ paid_summary.total|rupiah }}</strong>
+      <p class="py-meta">{{ paid_summary.count }} slip dibayar ke {{ paid_summary.employee_count }} karyawan · <a class="py-link" href="#riwayat-pembayaran">Lihat riwayat</a></p>
         <form method="get" class="py-month">
           <input type="hidden" name="q" value="{{ query }}">
           <input type="hidden" name="month" value="{{ selected_month }}">
           <input type="hidden" name="year" value="{{ selected_year }}">
           <label class="py-sr" for="py-paid-month">Bulan pembayaran</label>
-          <input id="py-paid-month" type="month" name="paid_month" value="{{ paid_summary.month_value }}">
+          <input id="py-paid-month" type="month" name="paid_month" value="{{ paid_summary.month_value }}" onchange="this.form.requestSubmit()">
           <button class="py-ghost" type="submit">Tampilkan</button>
         </form>
-      </div>
-      <strong class="py-figure">{{ paid_summary.total|rupiah }}</strong>
-      <p class="py-meta">{{ paid_summary.count }} slip dibayar ke {{ paid_summary.employee_count }} karyawan · <a class="py-link" href="#riwayat-pembayaran">Lihat riwayat</a></p>
     </section>
 
     <section class="py-card py-due{% if unpaid_count %} has-due{% endif %}" aria-labelledby="py-due-title">
@@ -80,9 +78,12 @@
       {% with payment=p.active_payment %}
       <li class="py-slip{% if payment %} is-paid{% endif %}">
         <div class="py-slip-row">
-          <div class="py-who">
-            <span class="py-name">{{ p.employee.full_name }}</span>
-            <span class="py-sub">{{ p.period_label }} · {% if p.pay_scheme == 'daily' %}Harian{% else %}Bulanan{% endif %}</span>
+          <div class="py-person">
+            <span class="py-avatar" aria-hidden="true">{{ p.employee.full_name|first|upper }}</span>
+            <div class="py-who">
+              <span class="py-name">{{ p.employee.full_name }}</span>
+              <span class="py-sub">{{ p.period_label }} · {% if p.pay_scheme == 'daily' %}Harian{% else %}Bulanan{% endif %}</span>
+            </div>
           </div>
           <div class="py-amount">
             <strong class="py-net">{{ p.net_salary|rupiah }}</strong>
@@ -94,15 +95,14 @@
           </div>
         </div>
         <details class="py-detail">
-          <summary>Rincian</summary>
+          <summary>Rincian gaji</summary>
           <div class="py-detail-body">
             <p class="py-meta">{% if p.pay_scheme == 'daily' %}{{ p.present_days|add:p.late_days }} hari × {{ p.daily_rate|rupiah }}{% else %}Gaji bulanan{% endif %}</p>
             <dl class="py-lines">
               <div><dt>Gaji pokok</dt><dd>{{ p.payable_base_salary|rupiah }}</dd></div>
-              <div><dt>Uang bensin</dt><dd>{{ p.fuel_allowance|rupiah }}</dd></div>
-              <div><dt>Bonus tepat waktu <small>{{ p.punctual_days }} hari</small></dt><dd>{{ p.punctual_bonus|rupiah }}</dd></div>
-              <div><dt>Bonus manual</dt><dd>{{ p.manual_bonus|rupiah }}</dd></div>
-              {% for item in p.extras.all %}<div><dt>{{ item.description }}</dt><dd>{{ item.amount|rupiah }}</dd></div>{% endfor %}
+              {% if p.fuel_allowance %}<div><dt>Uang bensin</dt><dd>{{ p.fuel_allowance|rupiah }}</dd></div>{% endif %}
+              {% if p.punctual_bonus %}<div><dt>Bonus tepat waktu <small>{{ p.punctual_days }} hari</small></dt><dd>{{ p.punctual_bonus|rupiah }}</dd></div>{% endif %}
+              {% for item in p.extras.all %}<div><dt>{{ item.description }} <small>bonus</small></dt><dd>{{ item.amount|rupiah }}</dd></div>{% endfor %}
               <div><dt>Libur / sakit</dt><dd>{{ p.off_days }}{% if not p.start_date %} dari {{ p.monthly_leave_quota }}{% endif %} libur · {{ p.sick_days }} sakit</dd></div>
               {% if p.kasbon_deduction %}<div class="is-minus"><dt>Potong kasbon</dt><dd>−{{ p.kasbon_deduction|rupiah }}</dd></div>{% endif %}
               {% if p.manual_deduction %}<div class="is-minus"><dt>Potongan lain</dt><dd>−{{ p.manual_deduction|rupiah }}</dd></div>{% endif %}

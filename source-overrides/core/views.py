@@ -500,177 +500,18 @@ def payroll_delete(request, payroll_id):
 @login_required(login_url="login")
 def payroll_pdf(request, payroll_id):
     payroll = get_object_or_404(
-        Payroll.objects.select_related("employee"),
+        Payroll.objects.select_related("employee").prefetch_related("extras", "payments"),
         pk=payroll_id,
     )
-
-    layout=SlipLayout.objects.filter(pk=1).first() or SlipLayout(pk=1)
-    buffer = BytesIO()
-
-    doc = SimpleDocTemplate(
-        buffer,
-        pagesize=A4,
-        rightMargin=20 * mm,
-        leftMargin=20 * mm,
-        topMargin=20 * mm,
-        bottomMargin=20 * mm,
-    )
-
-    styles = getSampleStyleSheet()
-    styles.add(ParagraphStyle(
-        name="SlipTitle",
-        parent=styles["Title"],
-        alignment=0,
-        fontSize=21,
-        leading=26,
-        textColor=colors.HexColor("#172B3A"),
-    ))
-
-    def rupiah(value):
-        from operations.templatetags.erp import rupiah as format_rupiah
-        return format_rupiah(value)
-
-    employee = payroll.employee
-    month_name = dict(Payroll.MONTH_CHOICES)[payroll.month]
-
     from operations.models import BusinessSettings
+    from .slip import build_slip_pdf
+    layout = SlipLayout.objects.filter(pk=1).first() or SlipLayout(pk=1)
     business = BusinessSettings.objects.filter(pk=1).first()
-    business_name = business.name if business else "USAHA F&B"
-    branch_rows=payroll.branch_work_rows
-    story = [
-        Paragraph(escape(business_name), styles["SlipTitle"]),
-        Paragraph(escape(layout.title), styles["Heading2"]),
-        Spacer(1, 5 * mm),
-    ]
-
-    story.append(Paragraph("PAYROLL / SLIP GAJI", styles["Normal"]))
-
-    employee_data = [
-        ["Nama", employee.full_name],
-        ["Kode karyawan", employee.employee_code],
-        ["Jabatan", payroll.role_name or employee.position],
-        ["Periode", payroll.period_label],
-    ]
-
-    if layout.show_work_branches:
-        branch_text=branch_rows[0]['name'] if len(branch_rows)==1 else '; '.join(f"{row['name']}: {row['days']} hari" for row in branch_rows)
-        employee_data.append(['Cabang kerja',branch_text])
-    if not layout.show_employee_code:employee_data=[r for r in employee_data if r[0]!='Kode karyawan']
-    if not layout.show_position:employee_data=[r for r in employee_data if r[0]!='Jabatan']
-
-    employee_table = Table(
-        [[Paragraph(escape(str(v)),styles["Normal"]) for v in row] for row in employee_data],
-        colWidths=[45 * mm, 105 * mm],
-    )
-    employee_table.setStyle(TableStyle([
-        ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
-    ]))
-
-    salary_data = [["Keterangan", "Jumlah"]]
-    if layout.show_base_salary:
-        label="Gaji pokok periode"
-        if payroll.pay_scheme=='daily':
-            label=f"Gaji harian ({payroll.present_days+payroll.late_days} hari x {rupiah(payroll.daily_rate)})" if layout.show_rate_details else 'Gaji harian'
-        salary_data.append([label,rupiah(payroll.payable_base_salary)])
-    if layout.show_fuel:salary_data.append(['Uang bensin',rupiah(payroll.fuel_allowance)])
-    if layout.show_punctual_bonus:
-        label=f'Bonus tepat waktu ({payroll.punctual_days} hari)' if layout.show_rate_details else 'Bonus tepat waktu'
-        salary_data.append([label,rupiah(payroll.punctual_bonus)])
-    if layout.show_extras:
-        salary_data.extend([[Paragraph(escape('Bonus / tunjangan: '+item.description),styles['Normal']),rupiah(item.amount)] for item in payroll.extras.all()])
-    if payroll.kasbon_deduction:
-        from .models import kasbon_balance
-        salary_data.append([Paragraph(escape('Potong kasbon (sisa '+rupiah(kasbon_balance(payroll.employee))+')'),styles['Normal']),'- '+rupiah(payroll.kasbon_deduction)])
-    if layout.show_deduction:salary_data.append([Paragraph(escape(payroll.deduction_label),styles['Normal']),'- '+rupiah(payroll.manual_deduction)])
-    if layout.show_deduction:
-        for row in payroll.deduction_groups:
-            label='Potongan '+row['label'].lower()
-            if layout.show_rate_details:label+=f" ({row['days']} hari)"
-            salary_data.append([label,'- '+rupiah(row['amount'])])
-    salary_data.append(['GAJI BERSIH',rupiah(payroll.net_salary)])
-
-    salary_table = Table(
-        [[Paragraph(escape(v),styles["Normal"]) if isinstance(v,str) and i==0 and row_index not in (0,len(salary_data)-1) else v for i,v in enumerate(row)] for row_index,row in enumerate(salary_data)],
-        repeatRows=1,
-        colWidths=[100 * mm, 50 * mm],
-    )
-    salary_table.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#172B3A")),
-        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-        ("ALIGN", (1, 0), (1, -1), "RIGHT"),
-        ("LINEBELOW", (0, 0), (-1, -1), 0.35, colors.HexColor("#E2E8ED")),
-        ("LEFTPADDING", (0, 0), (-1, -1), 12),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 12),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
-        ("TOPPADDING", (0, 0), (-1, -1), 6),
-        ("BACKGROUND", (0, -1), (-1, -1), colors.HexColor("#DFF2BC")),
-        ("FONTSIZE", (0, -1), (-1, -1), 12),
-        ("TOPPADDING", (0, -1), (-1, -1), 12),
-        ("BOTTOMPADDING", (0, -1), (-1, -1), 12),
-        ("FONTNAME", (0, -1), (-1, -1), "Helvetica-Bold"),
-    ]))
-
-    attendance_data = [
-        ["Rekap absensi", "Jumlah hari"],
-        ["Hadir", str(payroll.present_days)],
-        ["Terlambat", str(payroll.late_days)],
-        ["Tidak hadir", str(payroll.absent_days)],
-        ["Izin", str(payroll.leave_days)],
-        ["Sakit", str(payroll.sick_days)],
-        ["Libur jatah / kuota", f"{payroll.quota_used_days} / {payroll.monthly_leave_quota}"],
-        ["Kelebihan libur (potongan manual)", str(payroll.excess_off_days)],
-        ["Memenuhi bonus tepat waktu", str(payroll.punctual_days)],
-    ]
-
-    if payroll.start_date:
-        attendance_data = [row for row in attendance_data if row[0] != 'Kelebihan libur (potongan manual)']
-        attendance_data = [['Libur tercatat dalam periode', str(payroll.off_days)] if row[0] == 'Libur jatah / kuota' else row for row in attendance_data]
-
-    if payroll.deduction_policy.get('quota_mode')=='shared':
-        attendance_data=[['Libur/izin/sakit terpakai / kuota',row[1]] if row[0]=='Libur jatah / kuota' else row for row in attendance_data]
-
-    if payroll.deduction_policy.get('enabled'):
-        attendance_data=[['Hari melebihi jatah',row[1]] if row[0]=='Kelebihan libur (potongan manual)' else row for row in attendance_data]
-
-    attendance_table = Table(
-        attendance_data,
-        repeatRows=1,
-        colWidths=[100 * mm, 50 * mm],
-    )
-    attendance_table.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EDF5EF")),
-        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-        ("LINEBELOW", (0, 0), (-1, -1), 0.35, colors.HexColor("#E2E8ED")),
-        ("LEFTPADDING", (0, 0), (-1, -1), 12),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 12),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
-        ("TOPPADDING", (0, 0), (-1, -1), 4),
-    ]))
-
-    story.extend([employee_table,Spacer(1,5*mm),salary_table])
-    if layout.show_attendance:
-        story.extend([Spacer(1,5*mm),Paragraph('REKAP ABSENSI',styles['Heading3']),attendance_table])
-    if layout.show_footer and layout.footer:
-        story.extend([Spacer(1,6*mm),Paragraph(escape(layout.footer),styles['Normal'])])
-    if layout.show_notes and payroll.notes:
-        story.extend([Spacer(1,4*mm),Paragraph(f'Catatan: {escape(payroll.notes)}',styles['Normal'])])
-
-    def page_chrome(canvas,document):
-        canvas.saveState()
-        canvas.setFillColor(colors.HexColor('#B8E56C'))
-        canvas.rect(20*mm,A4[1]-12*mm,170*mm,2*mm,fill=1,stroke=0)
-        canvas.setStrokeColor(colors.HexColor('#E2E8ED'))
-        canvas.line(20*mm,16*mm,A4[0]-20*mm,16*mm)
-        canvas.setFont('Helvetica',8)
-        canvas.setFillColor(colors.HexColor('#647687'))
-        canvas.drawString(20*mm,11*mm,'PAYROLL / DOKUMEN KARYAWAN')
-        canvas.drawRightString(A4[0]-20*mm,11*mm,f'Halaman {document.page}')
-        canvas.restoreState()
-    doc.build(story,onFirstPage=page_chrome,onLaterPages=page_chrome)
-    pdf = buffer.getvalue()
-    buffer.close()
+    business_name = business.name if business else "Usaha F&B"
+    as_png = request.GET.get('format') == 'png'
+    # the PNG goes to phones, so it gets its own narrow page; the PDF stays A4 for printing
+    pdf = build_slip_pdf(payroll, layout, business_name, phone=as_png)
+    employee = payroll.employee
 
     slip_date = payroll.end_date or date(
         payroll.year, payroll.month, calendar.monthrange(payroll.year, payroll.month)[1]
@@ -680,9 +521,9 @@ def payroll_pdf(request, payroll_id):
     employee_name = slugify(employee.full_name).replace('-', '_') or 'karyawan'
     filename = f"slipgaji_{employee_name}_{slip_date.day:02d}_{month_names[slip_date.month - 1]}.pdf"
 
-    if request.GET.get('format') == 'png':
+    if as_png:
         from .slip_image import pdf_to_png
-        response = HttpResponse(pdf_to_png(pdf), content_type='image/png')
+        response = HttpResponse(pdf_to_png(pdf, scale=4), content_type='image/png')
         filename = filename.removesuffix('.pdf') + '.png'
         disposition = 'attachment'
     else:
@@ -755,9 +596,11 @@ def payroll_refresh(request,payroll_id):
 
 @login_required
 def payroll_preview(request,payroll_id):
-    payroll=get_object_or_404(Payroll.objects.select_related('employee').prefetch_related('extras'),pk=payroll_id)
+    payroll=get_object_or_404(Payroll.objects.select_related('employee').prefetch_related('extras','payments'),pk=payroll_id)
     from .models import kasbon_balance
-    response=render(request,'core/payroll_preview.html',{'payroll':payroll,'layout':SlipLayout.objects.filter(pk=1).first() or SlipLayout(pk=1),'kasbon_left':kasbon_balance(payroll.employee) if payroll.kasbon_deduction else 0})
+    from .slip import slip_parts
+    layout=SlipLayout.objects.filter(pk=1).first() or SlipLayout(pk=1)
+    response=render(request,'core/payroll_preview.html',{'payroll':payroll,'layout':layout,'slip':slip_parts(payroll,layout,kasbon_balance(payroll.employee) if payroll.kasbon_deduction else None)})
     response['Cache-Control']='private, no-store'
     return response
 

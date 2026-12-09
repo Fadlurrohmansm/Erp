@@ -1,0 +1,100 @@
+/* Slip gaji preview. It mirrors the PNG and PDF slip: one green block for the net salary,
+   hairline rows, grey tiles for attendance. Phone first, 4px grid, 44px targets. */
+.ps-page{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;max-width:760px;margin:0 auto;color:var(--c-text);font-variant-numeric:tabular-nums}
+.ps-page :is(h1,h2,h3,p,dl,dd){margin:0}
+.ps-meta{font-size:13px;color:var(--c-text-3)}
+
+.ps-head{display:grid;gap:8px}
+.ps-back{display:inline-flex;align-items:center;gap:4px;width:max-content;min-height:32px;color:var(--c-text-2);font-size:14px;font-weight:500;text-decoration:none;transition:color .15s var(--ease)}
+.ps-back:hover{color:var(--c-text)}
+.ps-back .icon{width:16px;height:16px;transform:rotate(90deg)}
+.ps-head-row{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 16px}
+.ps-head h1{font-size:28px;font-weight:500;letter-spacing:-.02em;line-height:1.15}
+.ps-status{display:inline-flex;align-items:center;gap:8px;min-height:28px;padding:0 12px;border-radius:999px;background:var(--warn-soft);color:#7a4d0b;font-size:13px;font-weight:500;white-space:nowrap}
+.ps-status::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.ps-status.is-paid{background:var(--ok-soft);color:var(--g-3)}
+
+/* the slip itself: a sheet with a thin brand rule on top */
+.ps-slip{position:relative;display:grid;gap:24px;padding:28px 24px 24px;border-radius:20px;background:#fff;overflow:hidden}
+.ps-slip::before{content:"";position:absolute;top:0;left:24px;right:24px;height:4px;border-radius:0 0 4px 4px;background:var(--g)}
+.ps-cover{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:16px 24px}
+.ps-cover-text{display:grid;gap:4px;min-width:0}
+.ps-business{font-size:13px;color:var(--c-text-3)}
+.ps-cover h2{font-size:20px;font-weight:600;letter-spacing:-.01em;line-height:1.2;overflow-wrap:anywhere}
+.ps-net{display:grid;gap:4px;min-width:240px;padding:16px 20px;border-radius:14px;background:var(--g);color:#fff}
+.ps-net span,.ps-net small{font-size:13px!important;color:rgba(255,255,255,.82)}
+.ps-net strong{font-size:32px;font-weight:500;letter-spacing:-.02em;line-height:1.1;white-space:nowrap}
+
+.ps-identity{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 24px}
+.ps-identity div{min-width:0}
+.ps-identity dt{font-size:13px;color:var(--c-text-3)}
+.ps-identity dd{margin-top:2px;font-size:15px;overflow-wrap:anywhere}
+
+.ps-block{display:grid;gap:4px}
+.ps-block h3{font-size:13px;font-weight:500;color:var(--c-text-3)}
+.ps-lines>div{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--c-line)}
+.ps-lines>div:last-child{border-bottom:0}
+.ps-lines dt{min-width:0;font-size:15px;overflow-wrap:anywhere}
+.ps-lines dt small{display:block;margin-top:2px;color:var(--c-text-3)}
+.ps-lines dd{font-size:15px;white-space:nowrap}
+.ps-lines.is-minus dd{color:#a12f2f}
+.ps-lines .is-total{border-top:1.5px solid var(--c-text);border-bottom:0}
+.ps-lines .is-total :is(dt,dd){font-weight:600}
+.ps-sum{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:16px 20px;border-radius:14px;background:var(--g-tint);color:var(--g-3)}
+.ps-sum span{font-size:16px;font-weight:600}
+.ps-sum strong{font-size:20px;font-weight:600;white-space:nowrap}
+
+.ps-att{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:4px}
+.ps-att div{display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:2px;min-width:0;padding:12px;border-radius:12px;background:var(--c-fill)}
+.ps-att dd{font-size:20px;font-weight:500;line-height:1.2}
+.ps-att dt{font-size:13px;color:var(--c-text-3)}
+.ps-note{display:grid;gap:4px;padding:12px 16px;border-radius:12px;background:var(--c-fill);font-size:14px}
+.ps-note strong{font-weight:600}
+.ps-footer{font-size:13px;color:var(--c-text-3)}
+
+/* actions: the PNG is what goes to the employee's phone, so it leads */
+.ps-actions-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ps-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;border:0;border-radius:999px;background:#fff;color:var(--c-text);font:inherit;font-size:14px;font-weight:500;text-decoration:none;cursor:pointer;transition:background-color .15s var(--ease),transform .1s var(--ease)}
+.ps-btn:hover{background:var(--c-fill-2)}
+.ps-btn:active{transform:scale(.97)}
+.ps-btn:disabled{opacity:.5;cursor:default}
+.ps-btn.is-primary{background:var(--g);color:#fff}
+.ps-btn.is-primary:hover{background:var(--g-2)}
+.ps-btn:focus-visible,.ps-back:focus-visible,.ps-more>summary:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+.ps-actions-row .slip-download-status{flex-basis:100%}
+.ps-actions-row .slip-download-status:empty{display:none}
+.ps-more>summary{display:inline-flex;align-items:center;min-height:44px;font-size:14px;font-weight:500;color:var(--c-text-2);cursor:pointer;list-style:none}
+.ps-more>summary::-webkit-details-marker{display:none}
+.main-content .ps-more>summary::before,.main-content .ps-more>summary::after{content:none!important;display:none!important}
+.ps-more-body{display:grid;gap:4px;max-width:320px;padding:4px;border-radius:16px;background:#fff}
+.ps-more-body :is(a,button){display:flex;align-items:center;min-height:44px;padding:0 12px;border:0;border-radius:12px;background:none;color:var(--c-text);font:inherit;font-size:14px;text-align:left;text-decoration:none;cursor:pointer}
+.ps-more-body :is(a,button):hover{background:var(--c-fill)}
+
+@media (max-width:720px){
+  .ps-page{gap:12px;padding-bottom:96px}
+  .ps-head h1{font-size:26px}
+  .ps-slip{gap:20px;padding:24px 16px 16px;border-radius:20px}
+  .ps-slip::before{left:16px;right:16px}
+  .ps-cover{grid-template-columns:minmax(0,1fr)}
+  .ps-net{min-width:0}
+  .ps-net strong{font-size:30px}
+  .ps-identity{gap:12px 16px}
+  .ps-att{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .ps-att div{padding:8px 12px}
+  .ps-att dd{font-size:18px}
+  .ps-sum{padding:12px 16px}
+  /* the download buttons stay in reach above the dock */
+  .ps-actions-row{position:sticky;bottom:calc(80px + env(safe-area-inset-bottom));z-index:5;display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));padding:8px;border-radius:999px;background:rgba(255,255,255,.94);box-shadow:0 12px 28px -12px rgba(17,17,17,.3)}
+  .ps-actions-row .ps-btn{padding:0 12px}
+  .ps-actions-row .ps-btn:not(.is-primary){background:var(--c-fill)}
+  .ps-actions-row .slip-download-status{grid-column:1/-1;padding:0 8px}
+  .ps-more-body{max-width:none}
+}
+@media print{
+  .ps-page{max-width:none;padding:0}
+  .ps-slip{padding:0;border-radius:0}
+  .ps-net{background:#fff!important;color:var(--c-text);border:1.5px solid var(--c-text)}
+  .ps-net span,.ps-net small{color:var(--c-text-3)}
+  .ps-lines>div,.ps-att div{break-inside:avoid}
+}
+@media (prefers-reduced-motion:reduce){.ps-btn,.ps-back{transition:none}}
