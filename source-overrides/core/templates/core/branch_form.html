@@ -1,0 +1,41 @@
+{% extends 'core/base.html' %}
+{% load static %}
+{% block title %}{% if creating %}Tambah cabang{% else %}Edit nama cabang{% endif %}{% endblock %}
+{% block breadcrumb %}{% if creating %}Tambah cabang{% else %}Edit nama cabang{% endif %}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'core/accounts.css' %}?v=1"><link rel="stylesheet" href="{% static 'core/branches.css' %}?v=2">{% endblock %}
+{% block content %}
+<div class="ac-page is-narrow">
+  <a class="ac-back" href="{{ back_url }}"><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>Kelola cabang</a>
+  <header class="ac-head">
+    <p class="ac-meta">{% if creating %}{{ business.name|default:'Usaha' }}{% else %}{{ original_name }}{% endif %}</p>
+    <h1>{% if creating %}Tambah cabang{% else %}Edit nama cabang{% endif %}</h1>
+  </header>
+
+  <form method="post" class="ac-card ac-form">
+    {% csrf_token %}{% if selected_branch %}<input type="hidden" name="_branch_id" value="{{ selected_branch.pk }}">{% endif %}
+    {{ form.non_field_errors }}
+    {% if creating %}
+      {% include 'core/_account_field.html' with f=form.name label='Nama cabang' help='Contoh: Seblak Sayank Cibubur' %}
+    {% else %}
+      {% include 'core/_account_field.html' with f=form.name label='Nama cabang' help='Data, menu dan riwayat cabang tidak berubah' %}
+    {% endif %}
+    {% if creating %}
+    <div class="br-split">
+      <div>
+        <h2>Mulai kosong</h2>
+        <ul><li>Menu dan resep</li><li>Bahan dan stok</li><li>Karyawan dan absensi</li><li>Penjualan dan pengeluaran</li></ul>
+      </div>
+      <div>
+        <h2>Dipakai bersama</h2>
+        <ul><li>Identitas usaha</li><li>Layout slip gaji</li><li>Akun login</li></ul>
+      </div>
+    </div>
+    <p class="ac-meta">Kanal Offline, ShopeeFood, GrabFood dan GoFood langsung dibuat. Cabang baru otomatis dibuka setelah disimpan</p>
+    {% endif %}
+    <div class="ac-submit">
+      <a class="ac-btn is-quiet" href="{{ back_url }}">Batal</a>
+      <button class="ac-btn is-primary" type="submit">{% if creating %}Buat cabang{% else %}Simpan nama{% endif %}</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

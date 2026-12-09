@@ -627,11 +627,42 @@ def payroll_deduction_settings(request):
     return render(request,'core/generic_form.html',{'form':form,'page_title':'Pengaturan potongan absensi','back_url':'/payroll/','description':'Berlaku untuk gaji bulanan di cabang aktif, termasuk slip mingguan. Mode Gabungan: Libur Jatah + Izin + Sakit memakai jatah yang sama (contoh 2 hari/bulan), hanya kelebihannya dipotong. Jumlah jatah diatur di Edit karyawan. Mode Terpisah: jatah hanya untuk Libur Jatah, izin/sakit mengikuti pilihan potong per hari. Tidak hadir mengikuti pilihan tersendiri. Jatah dihitung kronologis dari awal bulan dan direset setiap bulan. Hari tanpa absensi tidak otomatis dipotong. Gaji harian tidak dipotong lagi. Payroll baru menyimpan aturan saat dibuat; payroll lama perlu Hitung ulang absensi dan pilih aturan terbaru bila ingin diterapkan.'})
 
 
+def _account_page(request, form):
+    from django.contrib.auth import get_user_model
+    accounts = []
+    if request.user.is_superuser:
+        for account in get_user_model().objects.select_related('employee_portal_account').order_by('username'):
+            portal = hasattr(account, 'employee_portal_account')
+            if not account.is_active:
+                account.kind, account.kind_label = 'off', 'Nonaktif'
+            elif account.is_superuser:
+                account.kind, account.kind_label = 'admin', 'Administrator'
+            elif portal:
+                account.kind, account.kind_label = 'portal', 'Portal karyawan'
+            else:
+                account.kind, account.kind_label = 'ops', 'Operasional'
+            account.order = ('admin', 'ops', 'portal', 'off').index(account.kind)
+            accounts.append(account)
+        accounts.sort(key=lambda a: (a.order, (a.first_name or a.username).lower()))
+    return render(request, 'core/accounts.html', {
+        'account_form': form,
+        'accounts': accounts,
+        'active_count': sum(a.is_active for a in accounts),
+        'portal_count': sum(a.kind == 'portal' for a in accounts),
+    })
+
+
+def _account_form(data=None):
+    from .forms import LoginAccountForm
+    form = LoginAccountForm(data)
+    form.fields['password1'].label = 'Password'
+    form.fields['password2'].label = 'Ulangi password'
+    return form
+
+
 @login_required
 def account_settings(request):
-    from django.contrib.auth import get_user_model
-    from .forms import LoginAccountForm
-    return render(request,'core/accounts.html',{'account_form':LoginAccountForm(),'accounts':get_user_model().objects.order_by('username') if request.user.is_superuser else []})
+    return _account_page(request, _account_form())
 
 @login_required
 @require_POST
@@ -639,15 +670,15 @@ def account_create(request):
     if not request.user.is_superuser:
         from django.http import HttpResponseForbidden
         return HttpResponseForbidden('Hanya administrator yang dapat membuat akun baru.')
-    from .forms import LoginAccountForm
-    from django.contrib.auth import get_user_model
-    form=LoginAccountForm(request.POST)
-    if form.is_valid():
-        account=form.save(commit=False)
-        account.is_staff=False;account.is_superuser=False;account.save()
-        messages.success(request,'Akun login baru berhasil dibuat.')
-        return redirect('account_settings')
-    return render(request,'core/accounts.html',{'account_form':form,'accounts':get_user_model().objects.order_by('username')})
+    from django.utils import translation
+    with translation.override('id'):
+        form = _account_form(request.POST)
+        if form.is_valid():
+            account=form.save(commit=False)
+            account.is_staff=False;account.is_superuser=False;account.save()
+            messages.success(request,'Akun login baru berhasil dibuat.')
+            return redirect('account_settings')
+        return _account_page(request, form)
 
 @login_required
 def account_username_change(request, user_id):
@@ -655,31 +686,35 @@ def account_username_change(request, user_id):
     from django.forms import modelform_factory
     from django.http import HttpResponseForbidden
     from django.urls import reverse
+    from django.utils import translation
 
     if not request.user.is_superuser:
         return HttpResponseForbidden('Hanya administrator yang dapat mengganti username.')
     user_model = get_user_model()
     account = get_object_or_404(user_model, pk=user_id)
-    username_form = modelform_factory(user_model, fields=('username',))
-    form = username_form(request.POST if request.method == 'POST' else None, instance=account)
-    if request.method == 'POST' and form.is_valid():
-        try:
-            with transaction.atomic():
-                updated = user_model.objects.filter(pk=user_id).update(
-                    username=form.cleaned_data['username'],
-                )
-        except IntegrityError:
-            form.add_error('username', 'Username sudah dipakai.')
-        else:
-            if updated:
-                messages.success(request, 'Username berhasil diganti.')
-                return redirect('account_settings')
-            form.add_error(None, 'Akun sudah dihapus.')
-    return render(request, 'core/generic_form.html', {
-        'form': form,
-        'page_title': 'Ganti username',
-        'back_url': reverse('account_settings'),
-    })
+    current = account.username
+    username_form = modelform_factory(user_model, fields=('username',), labels={'username': 'Username baru'})
+    with translation.override('id'):
+        form = username_form(request.POST if request.method == 'POST' else None, instance=account)
+        if request.method == 'POST' and form.is_valid():
+            try:
+                with transaction.atomic():
+                    updated = user_model.objects.filter(pk=user_id).update(
+                        username=form.cleaned_data['username'],
+                    )
+            except IntegrityError:
+                form.add_error('username', 'Username sudah dipakai.')
+            else:
+                if updated:
+                    messages.success(request, 'Username berhasil diganti.')
+                    return redirect('account_settings')
+                form.add_error(None, 'Akun sudah dihapus.')
+        return render(request, 'core/account_username.html', {
+            'form': form,
+            'account': account,
+            'current_username': current,
+            'back_url': reverse('account_settings'),
+        })
 
 
 @login_required
@@ -722,12 +757,17 @@ def account_delete(request, user_id):
 def account_password_change(request):
     from django.contrib.auth.forms import PasswordChangeForm
     from django.contrib.auth import update_session_auth_hash
-    form=PasswordChangeForm(request.user,request.POST or None)
-    if request.method=='POST' and form.is_valid():
-        user=form.save();update_session_auth_hash(request,user)
-        messages.success(request,'Password akunmu berhasil diganti.')
-        return redirect('account_settings')
-    return render(request,'core/generic_form.html',{'form':form,'page_title':'Ganti password akun sendiri','description':'Masukkan password lama dan password baru dua kali. Akun yang diubah adalah '+request.user.get_username()+'.','back_url':'/account/'})
+    from django.utils import translation
+    with translation.override('id'):
+        form=PasswordChangeForm(request.user,request.POST or None)
+        form.fields['old_password'].label='Password sekarang'
+        form.fields['new_password1'].label='Password baru'
+        form.fields['new_password2'].label='Ulangi password baru'
+        if request.method=='POST' and form.is_valid():
+            user=form.save();update_session_auth_hash(request,user)
+            messages.success(request,'Password akunmu berhasil diganti.')
+            return redirect('account_settings')
+        return render(request,'core/account_password.html',{'form':form,'back_url':'/account/'})
 
 
 @login_required

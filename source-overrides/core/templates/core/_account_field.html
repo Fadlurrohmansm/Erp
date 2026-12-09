@@ -1,0 +1,6 @@
+<div class="field ac-field{% if wide %} is-wide{% endif %}{% if f.errors %} has-error{% endif %}">
+  <label for="{{ f.id_for_label }}">{{ label|default:f.label }}</label>
+  {% if f.field.widget.input_type == 'password' %}<div class="ac-pass">{{ f }}<button type="button" class="ac-eye" data-ac-eye aria-controls="{{ f.id_for_label }}" aria-pressed="false">Lihat</button></div>{% else %}{{ f }}{% endif %}
+  {% if help %}<span class="field-help">{{ help }}</span>{% endif %}
+  {{ f.errors }}
+</div>

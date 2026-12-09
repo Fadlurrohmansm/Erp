@@ -1,0 +1,28 @@
+{% extends 'core/base.html' %}
+{% load static i18n %}
+{% block title %}Ganti username{% endblock %}
+{% block breadcrumb %}Ganti username{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'core/accounts.css' %}?v=1">{% endblock %}
+{% block content %}{% language 'id' %}
+<div class="ac-page is-narrow">
+  <a class="ac-back" href="{{ back_url }}"><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>Akun & password</a>
+  <header class="ac-head">
+    <p class="ac-meta">{{ account.first_name|default:current_username }}</p>
+    <h1>Ganti username</h1>
+  </header>
+
+  <form method="post" class="ac-card ac-form">
+    {% csrf_token %}{% if selected_branch %}<input type="hidden" name="_branch_id" value="{{ selected_branch.pk }}">{% endif %}
+    {{ form.non_field_errors }}
+    <div class="ac-current">
+      <span class="ac-avatar" aria-hidden="true">{{ account.first_name|default:current_username|first|upper }}</span>
+      <div><small>Username sekarang</small><strong>@{{ current_username }}</strong></div>
+    </div>
+    {% include 'core/_account_field.html' with f=form.username help='Huruf, angka dan @ . + - _ saja, tanpa spasi. Password tidak berubah' %}
+    <div class="ac-submit">
+      <a class="ac-btn is-quiet" href="{{ back_url }}">Batal</a>
+      <button class="ac-btn is-primary" type="submit">Simpan username</button>
+    </div>
+  </form>
+</div>
+{% endlanguage %}{% endblock %}

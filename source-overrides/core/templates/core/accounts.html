@@ -1,6 +1,91 @@
-{% extends 'core/base.html' %}{% block title %}Akun & password{% endblock %}{% block content %}<div class="page-heading"><div><h1>Akun & password</h1><p class="subtext">Masuk sebagai {{ user.username }}.</p></div><a class="btn secondary" href="{% url 'account_password_change' %}">Ganti password saya</a></div>{% if user.is_superuser %}
-<section class="panel"><div class="panel-head"><div><h2>Portal absensi karyawan</h2><p class="subtext">Buat akun khusus yang hanya bisa mencatat kehadiran.</p></div><a class="btn" href="{% url 'employee_portal:manage' %}">Kelola akun karyawan</a></div></section>
-<div class="grid-main"><section class="panel"><h2>Buat akun login baru</h2><p class="subtext">Akun operasional dapat mengakses semua cabang dan fitur operasional dalam usaha ini. Akun baru tidak memperoleh akses admin Django atau pengelolaan akun.</p><form method="post" action="{% url 'account_create' %}">{% csrf_token %}<input type="hidden" name="_branch_id" value="{{ selected_branch.pk }}">{% include 'core/fields.html' with form=account_form %}<button class="btn">Buat akun</button></form></section><section class="panel"><h2>Daftar akun</h2><div class="table-wrap"><table><thead><tr><th>Username</th><th>Nama</th><th>Status</th><th>Aksi</th></tr></thead><tbody>{% for account in accounts %}<tr><td>{{ account.username }}{% if account.is_superuser %}<small class="table-note">Administrator</small>{% endif %}</td><td>{{ account.first_name|default:'—' }}</td><td>{% if account.is_active %}Aktif{% else %}Nonaktif{% endif %}</td><td>
-<a class="btn secondary" href="{% url 'account_username_change' account.pk %}">Ganti username</a>
-{% if not account.is_superuser %}<a class="btn secondary" href="{% url 'account_delete' account.pk %}" aria-label="Hapus akun" title="Hapus akun">{% include 'core/icons/trash.html' %}</a>{% endif %}
-</td></tr>{% endfor %}</tbody></table></div></section></div>{% else %}<section class="panel"><h2>Password akunmu</h2><p>Gunakan tombol Ganti password saya untuk memperbarui password. Pembuatan akun baru dikelola administrator.</p></section>{% endif %}{% endblock %}
+{% extends 'core/base.html' %}
+{% load static i18n %}
+{% block title %}Akun & password{% endblock %}
+{% block breadcrumb %}Akun & password{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'core/accounts.css' %}?v=1">{% endblock %}
+{% block content %}{% language 'id' %}
+<div class="ac-page">
+  <header class="ac-head">
+    <p class="ac-meta">{{ selected_branch.name|default:business.name }}</p>
+    <h1>Akun & password</h1>
+  </header>
+
+  <section class="ac-me" aria-labelledby="ac-me-name">
+    <span class="ac-me-mark" aria-hidden="true">{{ user.get_full_name|default:user.get_username|first|upper }}</span>
+    <div class="ac-me-text">
+      <h2 id="ac-me-name">{{ user.get_full_name|default:user.get_username }}</h2>
+      <p>@{{ user.get_username }} · {% if user.is_superuser %}Administrator{% else %}Akun operasional{% endif %}</p>
+      <small>{% if user.email %}{{ user.email }} · {% endif %}Dibuat {{ user.date_joined|date:'j M Y' }}</small>
+    </div>
+    <a class="ac-btn is-light" href="{% url 'account_password_change' %}">Ganti password saya</a>
+  </section>
+
+  {% if user.is_superuser %}
+  <nav class="ac-nav" aria-label="Bagian akun">
+    <a href="#daftar-akun">Daftar akun <span>{{ accounts|length }}</span></a>
+    <a href="#buat-akun">Buat akun</a>
+    <a href="#portal">Portal karyawan</a>
+  </nav>
+
+  <section class="ac-card" id="daftar-akun" aria-labelledby="ac-list-title">
+    <div class="ac-card-head">
+      <h2 id="ac-list-title">Daftar akun</h2>
+      <p>{{ accounts|length }} akun, {{ active_count }} bisa masuk</p>
+    </div>
+    <ul class="ac-list">
+      {% for account in accounts %}
+      <li class="ac-row is-{{ account.kind }}">
+        <span class="ac-avatar" aria-hidden="true">{{ account.first_name|default:account.username|first|upper }}</span>
+        <div class="ac-row-text">
+          <strong>{{ account.first_name|default:account.username }}{% if account.pk == user.pk %} <em class="ac-you">Kamu</em>{% endif %}</strong>
+          <span>@{{ account.username }} · {% if account.last_login %}masuk {{ account.last_login|date:'j M Y' }}{% else %}belum pernah masuk{% endif %}</span>
+        </div>
+        <span class="ac-pill is-{{ account.kind }}">{{ account.kind_label }}</span>
+        <div class="ac-actions">
+          <a class="ac-btn is-quiet" href="{% url 'account_username_change' account.pk %}">Ganti username</a>
+          {% if not account.is_superuser %}<a class="ac-icon-btn" href="{% url 'account_delete' account.pk %}" aria-label="Hapus akun {{ account.username }}" title="Hapus akun">{% include 'core/icons/trash.html' %}</a>{% endif %}
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="ac-card" id="buat-akun" aria-labelledby="ac-new-title">
+    <div class="ac-card-head">
+      <h2 id="ac-new-title">Buat akun login baru</h2>
+      <p>Bisa membuka semua cabang dan fitur operasional. Tidak bisa membuka admin Django atau mengelola akun</p>
+    </div>
+    <form method="post" action="{% url 'account_create' %}#buat-akun" class="ac-form">
+      {% csrf_token %}{% if selected_branch %}<input type="hidden" name="_branch_id" value="{{ selected_branch.pk }}">{% endif %}
+      {{ account_form.non_field_errors }}
+      <div class="ac-grid">
+        {% include 'core/_account_field.html' with f=account_form.username label='Username' %}
+        {% include 'core/_account_field.html' with f=account_form.first_name label='Nama tampilan' %}
+        {% include 'core/_account_field.html' with f=account_form.email label='Email, opsional' wide=True %}
+        {% include 'core/_account_field.html' with f=account_form.password1 %}
+        {% include 'core/_account_field.html' with f=account_form.password2 %}
+      </div>
+      {% include 'core/_password_rules.html' %}
+      <div class="ac-submit"><button class="ac-btn is-primary" type="submit">Buat akun</button></div>
+    </form>
+  </section>
+
+  <section class="ac-card ac-portal" id="portal" aria-labelledby="ac-portal-title">
+    <span class="ac-portal-mark" aria-hidden="true"><svg class="icon"><use href="#i-idcard"/></svg></span>
+    <div class="ac-card-head">
+      <h2 id="ac-portal-title">Portal absensi karyawan</h2>
+      <p>{% if portal_count %}{{ portal_count }} karyawan punya akun absen. {% endif %}Akun portal hanya bisa mencatat kehadiran dari HP karyawan</p>
+    </div>
+    <a class="ac-btn is-dark" href="{% url 'employee_portal:manage' %}">Kelola akun karyawan</a>
+  </section>
+  {% else %}
+  <section class="ac-card" aria-labelledby="ac-note-title">
+    <div class="ac-card-head">
+      <h2 id="ac-note-title">Akun lain</h2>
+      <p>Akun baru, ganti username dan hapus akun diatur administrator</p>
+    </div>
+  </section>
+  {% endif %}
+</div>
+{% endlanguage %}{% endblock %}
+{% block scripts %}<script src="{% static 'core/accounts.js' %}?v=1" defer></script>{% endblock %}

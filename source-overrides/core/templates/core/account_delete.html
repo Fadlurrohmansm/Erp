@@ -1,15 +1,25 @@
 {% extends 'core/base.html' %}
+{% load static %}
 {% block title %}Hapus akun{% endblock %}
+{% block breadcrumb %}Hapus akun{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'core/accounts.css' %}?v=1">{% endblock %}
 {% block content %}
-<section class="panel form-panel">
-  <h1>Hapus akun {{ account.username }}?</h1>
-  <p>Akun ini akan kehilangan akses login. Jika akun masih terkait riwayat ERP, akun akan dinonaktifkan agar riwayat tetap tersimpan.</p>
-  <form method="post">
-    {% csrf_token %}
-    <div class="form-actions">
-      <button class="btn danger" type="submit" aria-label="Konfirmasi hapus akun" title="Konfirmasi hapus akun">{% include 'core/icons/trash.html' %}</button>
-      <a class="btn secondary" href="{{ back_url }}">Batal</a>
+<div class="ac-page is-narrow">
+  <a class="ac-back" href="{{ back_url }}"><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>Akun & password</a>
+  <section class="ac-card ac-danger" aria-labelledby="ac-del-title">
+    <div class="ac-current">
+      <span class="ac-avatar" aria-hidden="true">{{ account.first_name|default:account.username|first|upper }}</span>
+      <div><small>{{ account.first_name|default:'Akun' }}</small><strong>@{{ account.username }}</strong></div>
     </div>
-  </form>
-</section>
+    <div class="ac-card-head">
+      <h1 id="ac-del-title">Hapus akun {{ account.username }}?</h1>
+      <p>Akun ini tidak bisa masuk lagi. Kalau masih tercatat di riwayat ERP, akun dinonaktifkan supaya riwayatnya tetap ada</p>
+    </div>
+    <form method="post" class="ac-submit">
+      {% csrf_token %}
+      <a class="ac-btn is-quiet" href="{{ back_url }}">Batal</a>
+      <button class="ac-btn is-danger" type="submit">{% include 'core/icons/trash.html' %}Hapus akun</button>
+    </form>
+  </section>
+</div>
 {% endblock %}

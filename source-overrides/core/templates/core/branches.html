@@ -1,0 +1,65 @@
+{% extends 'core/base.html' %}
+{% load static erp %}
+{% block title %}Kelola cabang{% endblock %}
+{% block breadcrumb %}Kelola cabang{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'core/branches.css' %}?v=2">{% endblock %}
+{% block content %}
+<div class="br-page">
+  <header class="br-head">
+    <div>
+      <p class="br-meta">{{ business.name|default:'Usaha' }} · {{ branch_list|length }} cabang</p>
+      <h1>Kelola cabang</h1>
+    </div>
+    <a class="br-btn is-light" href="{% url 'branch_create' %}"><span aria-hidden="true">+</span> Tambah cabang</a>
+  </header>
+
+  {% if branch_list|length > 1 %}
+  <section class="br-sum" aria-label="Ringkasan semua cabang">
+    <small>Pendapatan bersih semua cabang, {{ month_start|date:'j' }}–{{ today|date:'j M' }}</small>
+    <strong>{{ month_total|rupiah }}</strong>
+  </section>
+  {% endif %}
+
+  <ul class="br-list">
+    {% for branch in branch_list %}
+    <li class="br-card{% if branch.pk == selected_branch.pk %} is-active{% endif %}">
+      <div class="br-top">
+        <span class="br-mark" aria-hidden="true">{{ branch.name|first|upper }}</span>
+        <div class="br-title">
+          <h2>{{ branch.name }}</h2>
+          <p>{% if forloop.first %}Cabang utama{% else %}Cabang {{ forloop.counter }}{% endif %}{% if branch.pk == selected_branch.pk %} · sedang dibuka{% endif %}</p>
+        </div>
+        <a class="br-edit" href="{% url 'branch_edit' branch.pk %}" aria-label="Edit nama cabang {{ branch.name }}" title="Edit nama">Edit</a>
+      </div>
+
+      <div class="br-figure">
+        <small>Pendapatan bersih bulan ini</small>
+        <strong>{{ branch.month_revenue|rupiah }}</strong>
+        {% if branch_list|length > 1 %}<span class="br-bar" aria-hidden="true"><i style="width:{{ branch.bar }}%"></i></span>{% endif %}
+      </div>
+
+      <dl class="br-stats">
+        <div><dt>Karyawan</dt><dd>{{ branch.staff_count }}</dd></div>
+        <div><dt>Menu dijual</dt><dd>{{ branch.menu_count }}</dd></div>
+        <div><dt>Terakhir jual</dt><dd>{% if branch.last_sale %}{% if branch.last_sale == today %}Hari ini{% else %}{{ branch.last_sale|date:'j M' }}{% endif %}{% else %}Belum ada{% endif %}</dd></div>
+      </dl>
+
+      {% if branch.pk != selected_branch.pk %}
+      <form method="post" action="{% url 'branch_switch' %}" class="br-switch">
+        {% csrf_token %}<input type="hidden" name="branch_id" value="{{ branch.pk }}">
+        <button class="br-btn">Buka cabang ini<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+      </form>
+      {% endif %}
+    </li>
+    {% endfor %}
+
+    <li class="br-card is-new">
+      <a href="{% url 'branch_create' %}">
+        <span class="br-plus" aria-hidden="true">+</span>
+        <strong>Tambah cabang</strong>
+        <span>Menu, bahan dan karyawan mulai kosong. Identitas usaha dan akun login dipakai bersama</span>
+      </a>
+    </li>
+  </ul>
+</div>
+{% endblock %}
