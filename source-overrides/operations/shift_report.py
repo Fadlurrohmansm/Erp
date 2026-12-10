@@ -12,7 +12,7 @@ from django.db.models import Q
 from django.shortcuts import render
 from django.utils import timezone
 
-from .daily_report import DAYS, MONTHS, clock, money, who
+from .daily_report import DAYS, MONTHS, add_late, clock, late_sales, money, who
 from .models import PosEvent
 
 ZERO = Decimal(0)
@@ -152,6 +152,9 @@ def shift_rows(start, end, branch_id):
             'difference': money(end_payload.get('difference')) if closed else None,
             'note': str(end_payload.get('note') or '')[:120],
         })
+    late = late_sales([r['id'] for r in rows if r['closed']])
+    for row in rows:
+        add_late(row, late.get(row['id']))
     return rows
 
 

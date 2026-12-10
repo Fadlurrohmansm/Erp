@@ -140,6 +140,46 @@ def on_day(events, day):
     return events.filter(Q(occurred_at__date=day) | Q(occurred_at__isnull=True, received_at__date=day))
 
 
+def late_sales(shift_ids):
+    """Missed orders the owner entered after their shift had closed, per shift id.
+
+    The shift's own totals were sent when it closed, so these are added on top: sales, cash or QRIS, and the cash
+    the drawer should have held (which also moves the difference).
+    """
+    found = {}
+    if not shift_ids:
+        return found
+    events = (PosEvent.objects.select_related('sale')
+              .filter(type='sale.created', status='done', payload__addedAfterClose=True,
+                      payload__shiftId__in=[str(i) for i in shift_ids]))
+    for event in events:
+        if event.sale_id and event.sale and event.sale.status == 'void':
+            continue
+        add = found.setdefault(str(event.payload.get('shiftId')), {'count': 0, 'total': ZERO, 'cash': ZERO, 'qris': ZERO})
+        add['count'] += 1
+        add['total'] += money(event.payload.get('total'))
+        for payment in event.payload.get('payments') or []:
+            if payment.get('method') in ('cash', 'qris'):
+                add[payment['method']] += money(payment.get('amount'))
+    return found
+
+
+def add_late(row, add):
+    """Fold late_sales() for one shift into its report row."""
+    if not add:
+        return row
+    row['sales_total'] += add['total']
+    row['sales_count'] += add['count']
+    row['cash_sales'] += add['cash']
+    row['qris_sales'] += add['qris']
+    if row.get('expected_cash') is not None:
+        row['expected_cash'] += add['cash']
+    if row.get('difference') is not None:
+        row['difference'] -= add['cash']
+    row['late_count'] = add['count']
+    return row
+
+
 def shifts(day, branch_id):
     """Shifts the POS reported that opened or closed on `day`, opened first."""
     events = PosEvent.objects.select_related('device').filter(type__in=('shift.opened', 'shift.closed'))
@@ -178,6 +218,9 @@ def shifts(day, branch_id):
             'note': str(end.get('note') or '')[:120],
             'sort': str(start.get('openedAt') or end.get('openedAt') or ''),
         })
+    late = late_sales([r['id'] for r in rows if r['closed']])
+    for row in rows:
+        add_late(row, late.get(row['id']))
     return sorted(rows, key=lambda r: r['sort'])
 
 

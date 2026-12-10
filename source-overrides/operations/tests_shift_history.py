@@ -121,6 +121,25 @@ class ShiftHistoryTests(PosApiBase):
         self.assertEqual(res.status_code, 201, res.content)
         return payload
 
+    def test_missed_order_after_close_joins_its_shift(self):
+        yesterday = self.today - timedelta(days=1)
+        self.shift('L1', yesterday, 'Rahman', opened='16:00', closed='22:30', diff=38000)
+        self.when = f'{yesterday.isoformat()}T22:10:00+07:00'
+        payload = self.sale_payload(id='01JEXABCDEFGHJKMNPQRSTV901', invoiceNo='SS1-LATE-1', shiftId='L1',
+                                    addedAfterClose=True, cashier={'id': 'o1', 'name': 'Fadlur', 'role': 'owner'},
+                                    payments=[{'method': 'cash', 'amount': 38000, 'tendered': 38000, 'change': 0}])
+        res = self.post_event('sale.created', payload)
+        self.assertEqual(res.status_code, 201, res.content)
+        (row,) = self.page(range='yesterday').context['shifts']
+        self.assertEqual(row['kind'], 'shift')
+        self.assertEqual((row['sales_total'], row['sales_count'], row['cash_sales']),
+                         (Decimal('538000'), 11, Decimal('338000')))
+        self.assertEqual((row['expected_cash'], row['difference'], row['late_count']), (Decimal('438000'), Decimal('0'), 1))
+        daily = self.client.get(reverse('daily_report'), {'day': yesterday.isoformat()})
+        (shift,) = daily.context['shifts']
+        self.assertEqual((shift['sales_total'], shift['difference']), (Decimal('538000'), Decimal('0')))
+        self.assertContains(daily, 'pesanan susulan')
+
     def test_owner_sales_become_owner_kasir(self):
         self.shift('S1', self.today, 'Rahman', diff=0)
         self.owner_sale(1, '10:05')
