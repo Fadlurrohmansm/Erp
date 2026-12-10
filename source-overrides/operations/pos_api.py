@@ -437,6 +437,9 @@ def handle_sale_created(device, payload):
     notes = f"POS {payload.get('invoiceNo', '')}"
     if payload.get('orderLabel'):
         notes += f" · {payload['orderLabel']}"
+    if payload.get('enteredAt'):
+        late_note = str(payload.get('lateNote') or '').strip()[:120]
+        notes += ' · susulan' + (f': {late_note}' if late_note else '')
     if folded:
         notes += f" · tanpa produk tambahan ERP: {', '.join(sorted(set(folded)))}"
     sale = post_sale(header={'token': ulid_to_uuid(payload.get('id')), 'date': day, 'channel': channel,

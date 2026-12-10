@@ -126,7 +126,8 @@ class ShiftHistoryTests(PosApiBase):
         self.shift('L1', yesterday, 'Rahman', opened='16:00', closed='22:30', diff=38000)
         self.when = f'{yesterday.isoformat()}T22:10:00+07:00'
         payload = self.sale_payload(id='01JEXABCDEFGHJKMNPQRSTV901', invoiceNo='SS1-LATE-1', shiftId='L1',
-                                    addedAfterClose=True, cashier={'id': 'o1', 'name': 'Fadlur', 'role': 'owner'},
+                                    addedAfterClose=True, enteredAt=f'{self.today.isoformat()}T09:00:00+07:00',
+                                    lateNote='lupa input', cashier={'id': 'o1', 'name': 'Fadlur', 'role': 'owner'},
                                     payments=[{'method': 'cash', 'amount': 38000, 'tendered': 38000, 'change': 0}])
         res = self.post_event('sale.created', payload)
         self.assertEqual(res.status_code, 201, res.content)
@@ -138,7 +139,9 @@ class ShiftHistoryTests(PosApiBase):
         daily = self.client.get(reverse('daily_report'), {'day': yesterday.isoformat()})
         (shift,) = daily.context['shifts']
         self.assertEqual((shift['sales_total'], shift['difference']), (Decimal('538000'), Decimal('0')))
-        self.assertContains(daily, 'pesanan susulan')
+        self.assertContains(daily, 'transaksi susulan yang dicatat setelah shift ditutup: lupa input')
+        from operations.models import Sale
+        self.assertIn('susulan: lupa input', Sale.objects.get(token__isnull=False, notes__contains='SS1-LATE-1').notes)
 
     def test_owner_sales_become_owner_kasir(self):
         self.shift('S1', self.today, 'Rahman', diff=0)

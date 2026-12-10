@@ -155,8 +155,12 @@ def late_sales(shift_ids):
     for event in events:
         if event.sale_id and event.sale and event.sale.status == 'void':
             continue
-        add = found.setdefault(str(event.payload.get('shiftId')), {'count': 0, 'total': ZERO, 'cash': ZERO, 'qris': ZERO})
+        add = found.setdefault(str(event.payload.get('shiftId')),
+                               {'count': 0, 'total': ZERO, 'cash': ZERO, 'qris': ZERO, 'notes': []})
         add['count'] += 1
+        note = str(event.payload.get('lateNote') or '').strip()[:120]
+        if note:
+            add['notes'].append(note)
         add['total'] += money(event.payload.get('total'))
         for payment in event.payload.get('payments') or []:
             if payment.get('method') in ('cash', 'qris'):
@@ -177,6 +181,7 @@ def add_late(row, add):
     if row.get('difference') is not None:
         row['difference'] -= add['cash']
     row['late_count'] = add['count']
+    row['late_notes'] = '; '.join(add['notes'])
     return row
 
 

@@ -71,7 +71,7 @@
           <div><dt>Status</dt><dd>Belum ditutup<small>Ringkasan muncul setelah tutup shift</small></dd></div>
           {% endif %}
         </dl>
-        {% if s.late_count %}<p class="day-row-note">Termasuk {{ s.late_count }} pesanan susulan yang dicatat owner setelah shift ditutup</p>{% endif %}
+        {% if s.late_count %}<p class="day-row-note">Termasuk {{ s.late_count }} transaksi susulan yang dicatat setelah shift ditutup{% if s.late_notes %}: {{ s.late_notes }}{% endif %}</p>{% endif %}
         {% if s.note %}<p class="day-row-note">Catatan: {{ s.note }}</p>{% endif %}
       </li>
       {% endfor %}
