@@ -316,3 +316,10 @@ td.empty,.empty{color:var(--u-text-2)}
 }
 :is(.page-heading,.workflow-header,.pr-heading,.att-heading) :is(.btn,.att-button){min-height:38px!important;padding:7px 14px!important;font-size:13px!important}
 .report-export-actions{gap:8px}
+/* Phone dock stays still: its own layer so it does not jitter while Chrome's address bar
+   slides, no shrink on tap, and hidden while the keyboard is up instead of riding on top of it. */
+@media (max-width:720px){
+  .mobile-dock{transform:translateZ(0);will-change:transform;-webkit-backface-visibility:hidden;backface-visibility:hidden}
+  .mobile-dock>:is(a,button):active{transform:none}
+  body.keyboard-open .mobile-dock{visibility:hidden}
+}
